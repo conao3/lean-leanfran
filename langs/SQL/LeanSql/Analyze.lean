@@ -32,7 +32,7 @@ private def scalar? : Name → Option BoundaryScalar
 private def reject (type : Expr) (reason : String) : MetaM α :=
   throwError "the type `{type}` is not a boundary type: {reason}"
 
-private def scalars : String := "`Bool`, `Int16`, `Int32`, `Int64` and `String`"
+private def scalars : String := "`Bool`, `Int16`, `Int32`, `Int64`, `String` and enums"
 
 /-- Why a type is neither a scalar, an `Option` of one nor a structure of them. -/
 private def unsupported (type : Expr) : MetaM α := do
@@ -61,11 +61,28 @@ private def unsupported (type : Expr) : MetaM α := do
 /-- The reduced type. An abbreviation or a definition of a type stands for its value. -/
 private def reduce (type : Expr) : MetaM Expr := do instantiateMVars (← whnf type)
 
+private def boundaryScalar? (type : Expr) : MetaM (Option BoundaryScalar) := do
+  let some name := type.constName? | return none
+  if let some scalar := scalar? name then return some scalar
+  let env ← getEnv
+  let some (.inductInfo info) := env.find? name | return none
+  if name == ``Unit || name == ``PUnit || isStructure env name || info.isRec || info.isNested ||
+      info.numParams != 0 || info.numIndices != 0 || info.ctors.isEmpty || (← isProp type) then return none
+  let mut labels := #[]
+  for ctor in info.ctors do
+    if (← getConstInfoCtor ctor).numFields != 0 then return none
+    let .str _ label := ctor | reject type "an enum constructor needs a name"
+    if label.contains '\x00' then reject type "an enum constructor name contains U+0000"
+    if labels.contains label then reject type "two enum constructors have the same name"
+    labels := labels.push label
+  if labels.size > 100 then reject type "an enum has at most 100 constructors"
+  return some (.enumeration name.toString labels)
+
 private def boundary? (type : Expr) : MetaM (Option BoundaryType) := do
-  if let some scalar := type.constName?.bind scalar? then return some {scalar}
+  if let some scalar ← boundaryScalar? type then return some {scalar}
   unless type.isAppOfArity ``Option 1 do return none
   let inner ← reduce type.appArg!
-  let some scalar := inner.constName?.bind scalar? | reject type s!"only {scalars} may be in an `Option`"
+  let some scalar ← boundaryScalar? inner | reject type s!"only {scalars} may be in an `Option`"
   return some {scalar, nullable := true}
 
 /-- The text of a binder's name, which becomes a part of an SQL identifier. -/
@@ -147,10 +164,15 @@ partial def input : Shape → Eval Value
   | .struct fields => do return .data #[(← Build.constBool true, 0, ← fields.mapM input)]
   | .leaf idx type => do
     let node ← Build.param idx type
-    let value : Value := match type.scalar.sort with
-      | .bool => .irBool node
-      | .int => .irInt node
-      | .string => .irStr node
+    let value : Value ← match type.scalar with
+      | .enumeration _ #[_] => do pure (.data #[(← Build.constBool true, 0, #[])])
+      | .enumeration _ labels => do
+        let alts ← labels.zipIdx.mapM fun (label, i) => do
+          return (← Build.strEq node (← Build.constStr label), i, #[])
+        pure (.data alts)
+      | .bool => pure (.irBool node)
+      | .string => pure (.irStr node)
+      | _ => pure (.irInt node)
     unless type.nullable do return value
     let valid ← Build.paramValid idx
     return .data #[(← Build.not valid, 0, #[]), (valid, 1, #[value])]

@@ -1,6 +1,6 @@
 # SQL
 
-Generate PostgreSQL functions and SQLite expressions from Lean functions. The generated SQL needs no extension and no runtime.
+Generate PostgreSQL functions, scalar expressions and `CHECK` constraints from Lean functions. SQLite supports the expression and constraint modes. The generated SQL needs no extension and no runtime.
 
 ## Install
 
@@ -44,7 +44,7 @@ lake env leanfran --lang sql module generate --module-name Stock \
   --dialect sqlite --mode check --output-file can_ship.sqlite.sql
 ```
 
-`stock.pg.sql` creates the function `can_ship(stock integer, reserved integer, qty integer)`. `can_ship.sqlite.sql` has a `CHECK` constraint on the columns `stock`, `reserved` and `qty`. Without `--roots`, every public definition of the module becomes a function in PostgreSQL, whose name cannot be that of a built-in function such as `abs`. A file for SQLite has one definition.
+`stock.pg.sql` creates the function `can_ship(stock integer, reserved integer, qty integer)`. `can_ship.sqlite.sql` has a `CHECK` constraint on the columns `stock`, `reserved` and `qty`. Without `--roots`, every public definition of the module becomes a function in PostgreSQL, whose name cannot be that of a built-in function such as `abs`. The `expr` and `check` modes take one definition in either dialect.
 
 ## Next steps
 

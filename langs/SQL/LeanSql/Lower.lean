@@ -29,6 +29,7 @@ class SqlAlg (α : Type) where
   isNull : α → α
   isNotNull : α → α
   isOne : α → α
+  inStrings : α → Array String → α
   inInts : α → Array Int → α
   coalesce : α → α → α
   nullIf : α → α → α
@@ -45,6 +46,7 @@ instance : SqlAlg SqlExpr where
   isNull := .isNull
   isNotNull := .isNotNull
   isOne := .isOne
+  inStrings := .inStrings
   inInts := .inInts
   coalesce := .coalesce
   nullIf := .nullIf
@@ -86,6 +88,7 @@ instance : SqlAlg Cost where
   isNull e := .ofParts [e]
   isNotNull e := .ofParts [e]
   isOne e := .ofParts [e]
+  inStrings e vals := .ofParts (e :: vals.toList.map fun s => Cost.ofLeaf (.litStr s))
   inInts e _ := .ofParts [e]
   coalesce a b := .ofParts [a, b]
   nullIf a b := .ofParts [a, b]
@@ -245,13 +248,13 @@ def pgType : BoundaryScalar → SqlScalarType
   | .int16 => .smallint
   | .int32 => .integer
   | .int64 => .bigint
-  | .string => .text
+  | .string | .enumeration .. => .text
 
 private def lowerParam (dialect : Dialect) (p : Param) (phys : SqlIntPhys) : α :=
   let column : α := leaf (.col p.ident)
   match p.ty.scalar with
   | .bool => if p.ty.nullable then coalesce column (bool false) else column
-  | .string =>
+  | .string | .enumeration .. =>
     if p.ty.nullable then coalesce column (leaf (.litStr ""))
     /- The affinity of a SQLite column would otherwise convert the other operand of a comparison to a number. -/
     else if dialect == .sqlite then cast column .text
@@ -312,6 +315,14 @@ private def lowerNode (dialect : Dialect) (fn : IrFunc) (e : NodeId → Except S
   | .strEq a b => return strCmp .eq (← e a) (← e b)
   | .strLt a b => return strCmp .lt (← e a) (← e b)
   | .strLe a b => return strCmp .le (← e a) (← e b)
+  | .strStartsWith a b =>
+    let pat ← e b
+    let len := call .charLength #[pat]
+    let source ← e a
+    let start := match dialect with
+      | .postgresql => call .leftText #[source, len]
+      | .sqlite => call .substr #[source, int .sqliteInt 1, len]
+    return strCmp .eq start pat
   | .strAppend a b => return bin .concat (← e a) (← e b)
   | .strCharLen a =>
     let n := call .charLength #[← e a]
@@ -338,7 +349,12 @@ private partial def conjunction (terms : Array α) : Option α :=
 private def guard? (dialect : Dialect) (p : Param) : Option α :=
   let column : α := leaf (.col p.ident)
   match dialect with
-  | .postgresql => if p.ty.nullable then none else some (isNotNull column)
+  | .postgresql =>
+    match p.ty.scalar with
+    | .enumeration _ labels =>
+      let ok := inStrings column labels
+      some (if p.ty.nullable then bin .or (isNull column) ok else bin .and (isNotNull column) ok)
+    | _ => if p.ty.nullable then none else some (isNotNull column)
   | .sqlite =>
     let hasType (name : String) : α := strCmp .eq (call .typeof #[column]) (leaf (.litStr name))
     let between (iv : Interval) : Array α :=
@@ -348,6 +364,7 @@ private def guard? (dialect : Dialect) (p : Param) : Option α :=
       | .int16 => #[hasType "integer"] ++ between .int16Bounds
       | .int32 => #[hasType "integer"] ++ between .int32Bounds
       | .int64 => #[hasType "integer"]
+      | .enumeration _ labels => #[hasType "text", inStrings column labels]
       | .string => #[hasType "text", isInt .sqliteInt (call .instr #[column, call .chr #[int .sqliteInt 0]]) 0]
     (conjunction terms).map fun ok => if p.ty.nullable then bin .or (isNull column) ok else ok
 
@@ -411,11 +428,11 @@ structure LoweredFunc where
 /-- Checks the mode, the name of the function and the number of the parameters. -/
 def checkMode (dialect : Dialect) (mode : Mode) (fn : IrFunc) : Except String Unit := do
   match dialect, mode with
-  | .postgresql, .function | .sqlite, .expr => pure ()
-  | .sqlite, .check =>
+  | .postgresql, .function | _, .expr => pure ()
+  | _, .check =>
     unless fn.result == {scalar := .bool} do throw "the check mode needs a function whose result is Bool"
   | _, _ => throw s!"{dialect.name} has no {mode.name} mode"
-  if dialect == .postgresql then fn.sqlName.checkFunctionName
+  if mode == .function then fn.sqlName.checkFunctionName
   if fn.params.size > maxParams then throw s!"has {fn.params.size} parameters; the limit is {maxParams}"
 
 /-- The size of the SQL expression, computed without building it. -/

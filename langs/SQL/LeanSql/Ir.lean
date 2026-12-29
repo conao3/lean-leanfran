@@ -21,6 +21,7 @@ inductive BoundaryScalar where
   | int32
   | int64
   | string
+  | enumeration (name : String) (labels : Array String)
   deriving BEq, DecidableEq, Hashable, Inhabited, Repr
 
 /-- The sort of a node. Its name is not `Sort`, which is a keyword of Lean. -/
@@ -33,13 +34,13 @@ inductive IrSort where
 def BoundaryScalar.sort : BoundaryScalar → IrSort
   | .bool => .bool
   | .int16 | .int32 | .int64 => .int
-  | .string => .string
+  | .string | .enumeration .. => .string
 
 def BoundaryScalar.bounds? : BoundaryScalar → Option Interval
   | .int16 => some .int16Bounds
   | .int32 => some .int32Bounds
   | .int64 => some .int64Bounds
-  | .bool | .string => none
+  | .bool | .string | .enumeration .. => none
 
 /-- The type of a parameter or a result; `nullable` stands for `Option`. -/
 structure BoundaryType where
@@ -86,6 +87,7 @@ inductive Op where
   | strEq (a b : NodeId)
   | strLt (a b : NodeId)
   | strLe (a b : NodeId)
+  | strStartsWith (a b : NodeId)
   | strAppend (a b : NodeId)
   | strCharLen (a : NodeId)
   | strByteLen (a : NodeId)
@@ -97,7 +99,7 @@ def Op.operands : Op → List NodeId
   | .not a | .neg a | .wrap _ _ a | .strCharLen a | .strByteLen a => [a]
   | .and a b | .or a b | .boolEq a b | .add a b | .sub a b | .mul a b | .intMin a b | .intMax a b | .tdiv a b
   | .tmod a b | .ediv a b | .emod a b | .intEq a b | .intLt a b | .intLe a b | .strEq a b | .strLt a b | .strLe a b
-  | .strAppend a b => [a, b]
+  | .strStartsWith a b | .strAppend a b => [a, b]
   | .ite c t e => [c, t, e]
 
 inductive Val where
@@ -152,6 +154,7 @@ def Op.apply (op : Op) (args : List Val) : Option Val :=
   | .strEq .., [.str a, .str b] => some (.bool (a == b))
   | .strLt .., [.str a, .str b] => some (.bool (a < b))
   | .strLe .., [.str a, .str b] => some (.bool (a ≤ b))
+  | .strStartsWith .., [.str a, .str b] => some (.bool (a.startsWith b))
   | .strAppend .., [.str a, .str b] => some (.str (a ++ b))
   | .strCharLen _, [.str a] => some (.int a.length)
   | .strByteLen _, [.str a] => some (.int a.utf8ByteSize)
@@ -331,6 +334,7 @@ def intLe (a b : NodeId) : Build NodeId := node (.intLe a b) [.int, .int] .bool
 def strEq (a b : NodeId) : Build NodeId := node (.strEq a b) [.string, .string] .bool
 def strLt (a b : NodeId) : Build NodeId := node (.strLt a b) [.string, .string] .bool
 def strLe (a b : NodeId) : Build NodeId := node (.strLe a b) [.string, .string] .bool
+def strStartsWith (a b : NodeId) : Build NodeId := node (.strStartsWith a b) [.string, .string] .bool
 def strAppend (a b : NodeId) : Build NodeId := node (.strAppend a b) [.string, .string] .string
 def strCharLen (a : NodeId) : Build NodeId := node (.strCharLen a) [.string] .int fun _ => .strLenBounds
 def strByteLen (a : NodeId) : Build NodeId := node (.strByteLen a) [.string] .int fun _ => .strLenBounds
@@ -410,7 +414,9 @@ namespace Ir
 def inDomain (ty : BoundaryScalar) (v : Val) : Bool :=
   v.sort == ty.sort && match v with
     | .int n => ty.bounds?.any (·.contains n)
-    | .str s => !s.contains '\x00'
+    | .str s => !s.contains '\x00' && match ty with
+      | .enumeration _ labels => labels.contains s
+      | _ => true
     | .bool _ => true
 
 /-- The values of the nodes up to `last`; `args` has the parameters, and `none` is `Option.none`. -/

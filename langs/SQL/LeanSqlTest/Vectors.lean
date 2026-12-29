@@ -60,6 +60,19 @@ instance [Arg α] [Arg β] : Arg (α × β) where
   types := Arg.types α
   decode args := (Arg.decode args).map fun (x, rest) => (f x, rest)
 
+private def colorType : BoundaryScalar := .enumeration "Operations.Color" #["red", "green", "青'"]
+
+instance : Arg Color := scalarArg colorType fun
+  | .str "red" => some .red
+  | .str "green" => some .green
+  | .str "青'" => some .«青'»
+  | _ => none
+instance : Ret Color := scalarRet colorType fun
+  | .red => .str "red"
+  | .green => .str "green"
+  | .«青'» => .str "青'"
+instance : Arg Tagged := viaArg Tagged.mk
+
 instance : Arg Point := viaArg fun (x, y) => {x, y}
 instance : Arg Line := viaArg fun (start, stop, labelText, isDashed) => {start, stop, labelText, isDashed}
 instance : Arg Limits := viaArg fun (lower, upper) => {lower, upper}
@@ -135,7 +148,9 @@ def entries : List Entry :=
   (entries% pointSum pointEq pointSwap lineWidth lineLabel withinLimits priceTotal customLt customAdd customBeq
     shadowedAdd shadowedBeq depth200 shapeArea shapeLabel exceptResult foldSum loopSum earlyReturn cube logConstant mutualSteps listMember square higherOrder localFunction aliased) ++
   (entries% wideBudget wideAdd wideSub wideMul wideAbs wideMean) ++
-  [entry "statusMove" statusMove statuses, entry "statusFinal" statusFinal statuses]
+  (entries% colorRed colorChoose colorOption optionalStarts) ++
+  [entry "stringStarts" stringStarts ["%", "_", "%_", "%_x", "é", "é𝄞", "A"],
+   entry "statusMove" statusMove statuses, entry "statusFinal" statusFinal statuses]
 
 /-- The inputs of a parameter. -/
 def Entry.domain (e : Entry) (type : BoundaryType) : List Input :=

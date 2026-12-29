@@ -320,7 +320,10 @@ private def floating : String := "floating point has no exact SQL translation"
 private def unsigned64 : String := "no SQL integer type holds the values of `UInt64`"
 private def platform : String := "its width depends on the platform"
 private def bits : String := "bitwise operations and shifts have no SQL translation"
-private def noText : String := "only comparisons, `++`, `length`, `utf8ByteSize` and `isEmpty` of strings have an SQL translation"
+
+def stringPattern : Name := ``String.Slice.Pattern.ForwardSliceSearcher.instForwardPattern_1
+
+private def noText : String := "only comparisons, `++`, `length`, `utf8ByteSize`, `isEmpty` and `startsWith` of strings have an SQL translation"
 private def noDigits : String := "the text of a number has no SQL translation"
 
 /-- Why a function of the library has no SQL translation. -/
@@ -330,8 +333,8 @@ def reason? (name : Name) : Option String :=
     let root := root.toString
     let op := (rest.head?.map (·.toString)).getD ""
     match root with
-    -- The machine evaluates the comparison.
-    | "String" | "Substring" => if root == "String" && op == "compare" then none else some noText
+    -- The machine handles comparison and prefix patterns.
+    | "String" | "Substring" => if root == "String" && ["compare", "startsWith"].contains op then none else some noText
     | "Char" => some "a `Char` has no SQL representation"
     | "BitVec" =>
       -- The code of such a match reads the number in the `BitVec`.
@@ -373,6 +376,7 @@ export Leanfran.Synth.Audit (allowedAxioms)
 
 def library : CoreM Library :=
   Leanfran.Synth.Audit.library "SQL" (fun name matcher =>
+    name == ``String.startsWith || name == stringPattern ||
     (table.get? name).any fun p => matcher || !p.matcherOnly) reason? isOpaque fun s =>
       if s.contains '\x00' then some "a string constant with the character U+0000 has no SQL value" else none
 

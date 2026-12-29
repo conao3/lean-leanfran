@@ -377,4 +377,18 @@ def wideMul (a b : Int64) : Int64 := a * b
 def wideAbs (a : Int64) : Bool := a.toInt.natAbs > 9223372036854775807
 def wideMean (a b : Int64) : Int64 := ((a.toInt + b.toInt) / 2).toInt64
 
+inductive Color where
+  | red
+  | green
+  | «青'»
+
+structure Tagged where
+  color : Color
+
+def colorRed (x : Tagged) : Bool := x.color matches .red
+def colorChoose (x : Bool) : Color := if x then .red else .green
+def colorOption (x : Option Color) : Option Color := x
+def stringStarts (a b : String) : Bool := a.startsWith b
+def optionalStarts (a : Option String) (b : String) : Bool := (a.getD "").startsWith b
+
 end Operations

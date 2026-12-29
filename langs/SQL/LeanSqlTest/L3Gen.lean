@@ -65,13 +65,17 @@ def domainInputs (t : BoundaryType) : List Input :=
   let values : List Input := match t.scalar.bounds?, t.scalar with
     | some iv, _ => (boundaryInts iv.lo iv.hi).map .int
     | none, .bool => [.bool false, .bool true]
+    | none, .enumeration _ labels => labels.toList.map .str
     | none, _ => strings.map .str
   if t.nullable then .null :: values else values
 
-/-- Values that the wrapper turns into NULL. PostgreSQL admits only NULL, because its parameters have types. -/
+/-- Values that the wrapper turns into NULL. -/
 def outsideInputs (dialect : Dialect) (t : BoundaryType) : List Input :=
   let null := if t.nullable then [] else [.null]
-  null ++ match dialect with
+  let unknown := match t.scalar with
+    | .enumeration _ labels => (["", "RED", "red ", "unknown"].filter fun s => !labels.contains s).map Input.str
+    | _ => []
+  null ++ unknown ++ match dialect with
     | .postgresql => []
     | .sqlite => .blob [0x61] :: match t.scalar.bounds?, t.scalar with
       | some _, .int64 => [.str "x", .real "1.5"]
@@ -322,7 +326,7 @@ def Val.input : Val → Input
 def sqlType (dialect : Dialect) (scalar : BoundaryScalar) : String :=
   match dialect, scalar with
   | .postgresql, scalar => (Lower.pgType scalar).name
-  | .sqlite, .string => "TEXT"
+  | .sqlite, .string | .sqlite, .enumeration .. => "TEXT"
   | .sqlite, _ => "INTEGER"
 
 private def Case.vectorJson (c : Case) (inputs : Array Input) : Json :=

@@ -144,6 +144,8 @@ private def call (dialect : Dialect) (fn : BuiltinFn) (args : List Value) : Exce
   | .charLength, [.other blob] => match (blob.dropPrefix? "blob ").bind (·.toNat?) with
     | some n => mkInt .bigint n
     | none => throw "the length of a number"
+  | .leftText, [.text s, .int _ n] | .substr, [.text s, .int _ 1, .int _ n] =>
+    return .text (s.take n.toNat).toString
   | .octetLength, [.text s] => mkInt .integer s.utf8ByteSize
   | .chr, [.int _ n] => return .text (Char.ofNat n.toNat).toString
   | .instr, [.text s, .text part] => mkInt .bigint (match s.splitOn part with
@@ -186,7 +188,11 @@ partial def eval (ctx : Context) (e : SqlExpr) : Except String Value := do
     | _, _ => throw "strCmp of values that are not strings"
   | .isNull e => return truth ctx.dialect ((← go e) == .null)
   | .isNotNull e => return truth ctx.dialect ((← go e) != .null)
-  | .isOne e => return truth ctx.dialect ((← go e) == .int .bigint 1)
+  | .isOne e => return truth ctx.dialect ((← go e) == truth ctx.dialect true)
+  | .inStrings e vals => match ← go e with
+    | .null => return .null
+    | .text s => return truth ctx.dialect (vals.contains s)
+    | _ => return truth ctx.dialect false
   | .inInts e vals => match ← go e with
     | .null => return .null
     | .int _ n => return truth ctx.dialect (vals.contains n)

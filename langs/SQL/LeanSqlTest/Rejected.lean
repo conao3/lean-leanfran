@@ -29,11 +29,25 @@ def effect (x : Int32) : IO Int32 := return x
 def naturalResult (x : Int32) : Nat := x.toNatClampNeg
 def proposition (x : Int32) : Prop := x < 1
 
-inductive Color where
-  | red
-  | green
-def enumeration (x : Color) : Bool := x matches .red
-def enumerationResult (x : Bool) : Color := if x then .red else .green
+inductive LargeEnum where
+  | c0 | c1 | c2 | c3 | c4 | c5 | c6 | c7 | c8 | c9
+  | c10 | c11 | c12 | c13 | c14 | c15 | c16 | c17 | c18 | c19
+  | c20 | c21 | c22 | c23 | c24 | c25 | c26 | c27 | c28 | c29
+  | c30 | c31 | c32 | c33 | c34 | c35 | c36 | c37 | c38 | c39
+  | c40 | c41 | c42 | c43 | c44 | c45 | c46 | c47 | c48 | c49
+  | c50 | c51 | c52 | c53 | c54 | c55 | c56 | c57 | c58 | c59
+  | c60 | c61 | c62 | c63 | c64 | c65 | c66 | c67 | c68 | c69
+  | c70 | c71 | c72 | c73 | c74 | c75 | c76 | c77 | c78 | c79
+  | c80 | c81 | c82 | c83 | c84 | c85 | c86 | c87 | c88 | c89
+  | c90 | c91 | c92 | c93 | c94 | c95 | c96 | c97 | c98 | c99
+  | c100
+
+def largeEnum (x : LargeEnum) : Bool := x matches .c0
+
+inductive TaggedValue where
+  | empty
+  | number (n : Int32)
+def taggedValue (x : TaggedValue) : Bool := x matches .empty
 
 inductive Tree where
   | leaf
@@ -49,10 +63,6 @@ structure Small where
   value : Int32
   small : value < 5
 def proofField (x : Small) : Int32 := x.value
-
-structure Tagged where
-  color : Color
-def nestedEnumeration (x : Tagged) : Bool := x.color matches .red
 
 structure Box (α : Type) where
   value : α
@@ -91,7 +101,7 @@ def variablePower (a b : Int32) : Int64 := (a.toInt ^ b.toNatClampNeg).toInt64
 def variablePowerInt32 (a b : Int32) : Int32 := a ^ b.toNatClampNeg
 def hugePower (a : Int32) : Bool := a.toInt ^ 500 < 0
 def hugeConstPower (x : Int32) : Int32 := x + (1 : Int32) ^ 1025
-def startsWith (a : String) : Bool := a.startsWith "x"
+def charPattern (a : String) : Bool := a.startsWith 'x'
 def stringExtract (a : String) : String := String.Pos.Raw.extract a 0 ⟨2⟩
 def stringPosition (a : String) : Bool := a.startPos == a.endPos
 def stringGet (a : String) : Bool := String.Pos.Raw.get a 0 == 'a'

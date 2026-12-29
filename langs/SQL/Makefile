@@ -8,9 +8,9 @@ BIN := .lake/build/bin
 
 build:
 ifeq ($(LEANFRAN_COMPILER_BUILT),)
-	lake -d ../.. build leanfran
+	lake -d ../.. build -v leanfran
 endif
-	lake build LeanSqlTest sql-core-test sql-l3-gen leanfran-sql-dev sql-oracle sql-e2e-test sql-samples-oracle
+	lake build -v LeanSqlTest sql-core-test sql-l3-gen leanfran-sql-dev sql-oracle sql-e2e-test sql-samples-oracle
 
 test-core: build
 	$(BIN)/sql-core-test
@@ -43,7 +43,7 @@ check-verify: build
 check-cli: build
 	CLI="$(abspath $(CLI))" $(MAINT)/test-reject.sh
 	$(CLI) --lang sql module generate --help
-	$(CLI) --lang sql --generator-version | grep -Fx 1
+	$(CLI) --lang sql --generator-version | grep -Fx 2
 
 check: format-check test check-samples check-verify check-cli
 
