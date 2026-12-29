@@ -111,7 +111,7 @@ jobs:
           path: &lake-build-path |
             .lake/build
             tests/generate/.lake/build
-          key: lake-build-${{ runner.os }}-${{ steps.toolchain.outputs.key }}-${{ hashFiles('lakefile.toml', 'lake-manifest.json', 'tests/generate/lakefile.toml', '**/*.lean', 'langs/C/support/**') }}
+          key: lake-build-${{ runner.os }}-${{ steps.toolchain.outputs.key }}-${{ hashFiles('lakefile.toml', 'lake-manifest.json', 'tests/generate/lakefile.toml', '**/*.lean', '!audit/**', 'langs/C/support/**') }}
           restore-keys: lake-build-${{ runner.os }}-${{ steps.toolchain.outputs.key }}-
       - name: Build the compiler and its tests
         # The key names every input of the build, so an exact hit leaves nothing to build. Inheritance, the library of
@@ -263,7 +263,7 @@ jobs:
         uses: actions/cache/restore@v6.1.0
         with:
           path: *lake-build-path
-          key: lake-build-${{ runner.os }}-${{ needs.build-compiler-linux.outputs.toolchain_key }}-${{ hashFiles('lakefile.toml', 'lake-manifest.json', 'tests/generate/lakefile.toml', '**/*.lean', 'langs/C/support/**') }}
+          key: lake-build-${{ runner.os }}-${{ needs.build-compiler-linux.outputs.toolchain_key }}-${{ hashFiles('lakefile.toml', 'lake-manifest.json', 'tests/generate/lakefile.toml', '**/*.lean', '!audit/**', 'langs/C/support/**') }}
       - name: make check (Kotlin)
         if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'Kotlin') }}
         run: maint/ci-run-backend.sh

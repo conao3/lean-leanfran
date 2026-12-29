@@ -73,6 +73,10 @@ test-sql:
 test-dynamodb:
 	nix develop .#dynamodb -c $(MAKE) -C langs/DynamoDB check
 
+.PHONY: audit
+audit:
+	nix develop .#compiler -c lake -d audit build --wfail
+
 .PHONY: build-wasm-compiler test-wasm test-wasm-browser test-wasm-sample
 SAMPLE ?= ../sample
 
