@@ -29,6 +29,19 @@ private def int? : Val → Option Int
   | .int n => some n
   | _ => none
 
+private def colorType : BoundaryScalar := .enumeration "Operations.Color" ["red", "green", "青"]
+
+instance : Arg Color := scalarArg colorType fun
+  | .str "red" => some .red
+  | .str "green" => some .green
+  | .str "青" => some .«青»
+  | _ => none
+
+instance : Ret Color := scalarRet colorType fun
+  | .red => .str "red"
+  | .green => .str "green"
+  | .«青» => .str "青"
+
 instance : Arg Bool := scalarArg .bool fun | .bool b => some b | _ => none
 instance : Arg Int16 := scalarArg .int16 fun v => (int? v).map Int16.ofInt
 instance : Arg Int32 := scalarArg .int32 fun v => (int? v).map Int32.ofInt
@@ -129,13 +142,14 @@ def entries : List Entry :=
   (entries% optionBool optionBoolThree optionInt16 optionInt32 optionInt64 optionString optionId optionStringId
     optionMap optionBind optionDo optionIsSome optionIsNone optionEq optionDecEq optionEqNone optionStringEq
     optionOrElse optionFilter optionNever optionAlways optionDivide optionGet optionNested) ++
-  (entries% stringEq stringNe stringLt stringLe stringGt stringGe stringAppend stringGreeting stringLength
+  (entries% colorRed nextColor stringEq stringNe stringLt stringLe stringGt stringGe stringAppend stringGreeting stringLength
     stringBytes stringEmpty stringShort stringBlank literalQuote literalBackslash literalNewline literalDollar
     literalUnicode literalInjection literalCompare) ++
   (entries% pointSum pointEq pointSwap lineWidth lineLabel withinLimits priceTotal customLt customAdd customBeq
     shadowedAdd shadowedBeq depth200 shapeArea shapeLabel exceptResult foldSum loopSum earlyReturn cube logConstant mutualSteps listMember square higherOrder localFunction aliased) ++
   (entries% wideBudget wideAdd wideSub wideMul wideAbs wideMean) ++
-  [entry "statusMove" statusMove statuses, entry "statusFinal" statusFinal statuses]
+  [entry "stringPrefix" stringPrefix ["%", "_", "%_", "%_foo", "é", "é𝄞", "A"],
+   entry "statusMove" statusMove statuses, entry "statusFinal" statusFinal statuses]
 
 /-- The inputs of a parameter. -/
 def Entry.domain (e : Entry) (type : BoundaryType) : List Input :=

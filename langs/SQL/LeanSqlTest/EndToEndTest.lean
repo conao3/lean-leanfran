@@ -74,6 +74,8 @@ def testEntry (env : Environment) (library : Library) (e : Entry) : TestM Unit :
     let case (dialect : Dialect) (mode : Mode) : Case :=
       {name := e.name, dialect, mode, fn, vectors := sample ++ e.outside dialect}
     runCase (case .postgresql .function)
+    runCase (case .postgresql .expr)
+    if e.result == ty .bool then runCase (case .postgresql .check)
     if e.isWide then rejects s!"{e.name} in SQLite" "limit of SQLite" (lowerFunc .sqlite .expr fn)
     else
       runCase (case .sqlite .expr)
@@ -161,6 +163,8 @@ def testOutput (p : Paths) : TestM Unit := do
         field "generator" == some Cli.generatorVersion)
       let functions := ((s.data.getObjVal? "functions").bind Json.getArr?).toOption.getD #[]
       check "PostgreSQL: functions of the data" (functions.size == entries.length)
+      for (info, sql) in functions.zip (statements text).toArray do
+        check "PostgreSQL: statement bytes" ((info.getObjValAs? Nat "bytes").toOption == some sql.utf8ByteSize)
       let line := functions.find? fun f => (f.getObjValAs? String "name").toOption == some "line_label"
       let names := (line.bind fun f => ((f.getObjVal? "params").bind Json.getArr?).toOption).map
         (·.filterMap fun q => (q.getObjValAs? String "name").toOption)
@@ -240,7 +244,7 @@ structure Rejection where
 
 private def sqliteOnly : List (Dialect × Mode) := [(.sqlite, .expr)]
 private def postgresOnly : List (Dialect × Mode) := [(.postgresql, .function)]
-private def checkOnly : List (Dialect × Mode) := [(.sqlite, .check)]
+private def checkOnly : List (Dialect × Mode) := [(.sqlite, .check), (.postgresql, .check)]
 
 private def boundary (type : String) : String := s!"the type `{type}` is not a boundary type: "
 
@@ -270,6 +274,7 @@ def rejections : List Rejection := [
   both `proposition "use `decide` for a `Bool`",
   both `enumeration "an inductive type with 2 constructors",
   both `enumerationResult "an inductive type with 2 constructors",
+  both `largeEnum "101 constructors; the limit is 100",
   both `tree "it is recursive",
   both `structureResult "a result cannot be a structure",
   both `proofField "the field `small` is a proof",
@@ -317,7 +322,7 @@ def rejections : List Rejection := [
   both `casesAbsorb "eliminating a proposition with data fields is not supported",
   both `accAbsorb "eliminating a proposition with data fields is not supported",
   both `fixAbsorb "uses the axiom `Classical.choice`, which has no value",
-  both `startsWith "uses `String.startsWith`, but only comparisons",
+  both `startsWith "pattern that is not a `String`",
   both `stringExtract "uses `String.Pos.Raw.extract`, but only comparisons",
   both `stringPosition "but only comparisons",
   both `stringGet "uses `String.Pos.Raw.get`, but only comparisons",
@@ -445,8 +450,6 @@ def testExitCodes (p : Paths) : TestM Unit := do
   usage "no dialect" "--dialect is required" one
   usage "unknown dialect" "expected '--dialect postgresql|sqlite'" (one ++ ["--dialect", "mysql"])
   usage "unknown mode" "expected '--mode function|check|expr'" (one ++ ["--dialect", "sqlite", "--mode", "view"])
-  usage "PostgreSQL check" "the dialect postgresql has no mode check" (one ++ ["--dialect", "postgresql", "--mode", "check"])
-  usage "PostgreSQL expr" "the dialect postgresql has no mode expr" (one ++ ["--dialect", "postgresql", "--mode", "expr"])
   usage "SQLite function" "the dialect sqlite has no mode function" (one ++ ["--dialect", "sqlite", "--mode", "function"])
   usage "two roots of expr" "one definition, got 2 roots" (two ++ ["--dialect", "sqlite"])
   usage "two roots of check" "one definition, got 2 roots" (two ++ ["--dialect", "sqlite", "--mode", "check"])

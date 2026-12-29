@@ -43,7 +43,7 @@ check-verify: build
 check-cli: build
 	CLI="$(abspath $(CLI))" $(MAINT)/test-reject.sh
 	$(CLI) --lang sql module generate --help
-	$(CLI) --lang sql --generator-version | grep -Fx 1
+	$(CLI) --lang sql --generator-version | grep -Fx 2
 
 check: format-check test check-samples check-verify check-cli
 

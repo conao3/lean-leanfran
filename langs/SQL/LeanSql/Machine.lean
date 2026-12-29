@@ -124,8 +124,22 @@ private def primitive (force : Force) (name : Name) (p : Primitive) (args : Arra
     | .int => .irInt node
     | .string => .irStr node
 
+/-- `startsWith` takes every type with an instance of `ForwardPattern`. Only the instance of Lean for `String` compares
+the start of the text. -/
+private def startsWith (force : Force) (args : Array Value) : Eval Value := do
+  let name := ``String.startsWith
+  let pattern? := match args[3]! with
+    | .thunk id => return match (← get).thunks[id]! with
+      | .expr e _ _ => e.getAppFn.constName?
+      | _ => none
+    | _ => pure none
+  unless (← pattern?) == some Domain.stringPattern do
+    reject s!"uses `{← blamed name}` with a pattern that is not a `String`"
+  return .irBool (← Build.startsWith (← argument force name .str args[1]!) (← argument force name .str args[2]!))
+
 private def operation (force : Force) (name : Name) (matcher : Bool) :
     Option (Nat × (Array Value → Eval Value)) := do
+  if name == ``String.startsWith then return (4, startsWith force)
   if name == ``String.compare then
     return (2, fun args => do
       let a ← argument force name .str args[0]!
@@ -147,7 +161,15 @@ instance : Leanfran.Synth.Target NodeId Graph where
 
 /-- The node of a result of a scalar type. -/
 def scalar (type : BoundaryScalar) (value : Value) : Eval NodeId := do
-  match type.sort, ← force value with
+  let value ← force value
+  if let .enumeration _ names := type then
+    let .data alts := value | reject "expected an enumeration"
+    let some (_, idx, _) := alts.back? | reject "empty enumeration result"
+    let mut result ← Build.constStr names[idx]!
+    for (cond, i, _) in alts.pop.reverse do
+      result ← Build.ite cond (← Build.constStr names[i]!) result
+    return result
+  match type.sort, value with
   | .bool, .irBool n | .int, .irInt n | .string, .irStr n => return n
   | _, .erased | _, .unreachable => reject "has a result without a value"
   | _, _ => reject "has a result of an unknown representation"

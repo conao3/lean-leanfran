@@ -8,7 +8,7 @@ open Lean Leanfran
 
 namespace LeanSql.Cli
 
-def generatorVersion : String := "1"
+def generatorVersion : String := "2"
 
 structure Options where
   dialect : Dialect
@@ -83,7 +83,7 @@ def generate (library : Library) (job : Module.Job Options) : CoreM Module.Summa
 private def check (job : Module.Job Options) : Except String Unit := do
   let {dialect, mode} := job.data
   match dialect, mode with
-  | .postgresql, .function | .sqlite, .expr | .sqlite, .check => pure ()
+  | .postgresql, _ | .sqlite, .expr | .sqlite, .check => pure ()
   | _, _ => throw s!"the dialect {dialect.name} has no mode {mode.name}"
   for (name, i) in job.roots.zipIdx do
     if (job.roots.extract 0 i).contains name then throw s!"duplicate root '{name}'"

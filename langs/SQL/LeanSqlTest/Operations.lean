@@ -196,6 +196,21 @@ def optionNested (x : Option Int32) (c : Bool) : Int32 := match (if c then some 
 
 /-! Strings. -/
 
+inductive Color where
+  | red
+  | green
+  | «青»
+
+def colorRed (shade : Color) : Bool := shade matches .red
+def nextColor (shade : Option Color) : Option Color :=
+  match shade with
+  | some .red => some .green
+  | some .green => some .«青»
+  | some .«青» => none
+  | none => some .red
+
+def stringPrefix (a b : String) : Bool := a.startsWith b
+
 def stringEq (a b : String) : Bool := a == b
 def stringNe (a b : String) : Bool := a != b
 def stringLt (a b : String) : Bool := a < b

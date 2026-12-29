@@ -29,6 +29,7 @@ class SqlAlg (α : Type) where
   isNull : α → α
   isNotNull : α → α
   isOne : α → α
+  inStrings : α → Array String → α
   inInts : α → Array Int → α
   coalesce : α → α → α
   nullIf : α → α → α
@@ -45,6 +46,7 @@ instance : SqlAlg SqlExpr where
   isNull := .isNull
   isNotNull := .isNotNull
   isOne := .isOne
+  inStrings := .inStrings
   inInts := .inInts
   coalesce := .coalesce
   nullIf := .nullIf
@@ -86,6 +88,7 @@ instance : SqlAlg Cost where
   isNull e := .ofParts [e]
   isNotNull e := .ofParts [e]
   isOne e := .ofParts [e]
+  inStrings e labels := .ofParts (e :: labels.toList.map fun s => Cost.ofLeaf (.litStr s))
   inInts e _ := .ofParts [e]
   coalesce a b := .ofParts [a, b]
   nullIf a b := .ofParts [a, b]
@@ -245,13 +248,13 @@ def pgType : BoundaryScalar → SqlScalarType
   | .int16 => .smallint
   | .int32 => .integer
   | .int64 => .bigint
-  | .string => .text
+  | .string | .enumeration .. => .text
 
 private def lowerParam (dialect : Dialect) (p : Param) (phys : SqlIntPhys) : α :=
   let column : α := leaf (.col p.ident)
   match p.ty.scalar with
   | .bool => if p.ty.nullable then coalesce column (bool false) else column
-  | .string =>
+  | .string | .enumeration .. =>
     if p.ty.nullable then coalesce column (leaf (.litStr ""))
     /- The affinity of a SQLite column would otherwise convert the other operand of a comparison to a number. -/
     else if dialect == .sqlite then cast column .text
@@ -310,6 +313,10 @@ private def lowerNode (dialect : Dialect) (fn : IrFunc) (e : NodeId → Except S
   | .intLt a b => compare a b .lt
   | .intLe a b => compare a b .le
   | .strEq a b => return strCmp .eq (← e a) (← e b)
+  | .startsWith a b =>
+    let pat ← e b
+    let one : α := if dialect == .postgresql then cast (int .bigint 1) .integer else int .sqliteInt 1
+    return strCmp .eq (call .substr #[← e a, one, call .charLength #[pat]]) pat
   | .strLt a b => return strCmp .lt (← e a) (← e b)
   | .strLe a b => return strCmp .le (← e a) (← e b)
   | .strAppend a b => return bin .concat (← e a) (← e b)
@@ -337,8 +344,13 @@ private partial def conjunction (terms : Array α) : Option α :=
 /-- Whether the database passes a value of the parameter's type; `none` if it always does. -/
 private def guard? (dialect : Dialect) (p : Param) : Option α :=
   let column : α := leaf (.col p.ident)
+  let member : Array α := match p.ty.scalar with
+    | .enumeration _ labels => #[inStrings column labels.toArray]
+    | _ => #[]
+  let guarded (terms : Array α) := (conjunction (terms ++ member)).map fun ok =>
+    if p.ty.nullable then bin .or (isNull column) ok else ok
   match dialect with
-  | .postgresql => if p.ty.nullable then none else some (isNotNull column)
+  | .postgresql => guarded (if p.ty.nullable then #[] else #[isNotNull column])
   | .sqlite =>
     let hasType (name : String) : α := strCmp .eq (call .typeof #[column]) (leaf (.litStr name))
     let between (iv : Interval) : Array α :=
@@ -348,8 +360,8 @@ private def guard? (dialect : Dialect) (p : Param) : Option α :=
       | .int16 => #[hasType "integer"] ++ between .int16Bounds
       | .int32 => #[hasType "integer"] ++ between .int32Bounds
       | .int64 => #[hasType "integer"]
-      | .string => #[hasType "text", isInt .sqliteInt (call .instr #[column, call .chr #[int .sqliteInt 0]]) 0]
-    (conjunction terms).map fun ok => if p.ty.nullable then bin .or (isNull column) ok else ok
+      | .string | .enumeration .. => #[hasType "text", isInt .sqliteInt (call .instr #[column, call .chr #[int .sqliteInt 0]]) 0]
+    guarded terms
 
 /-- The result in the type of the boundary, for arguments in the domain. -/
 private def encode (dialect : Dialect) (fn : IrFunc) (e : NodeId → Except String α) : Except String α := do
@@ -411,11 +423,11 @@ structure LoweredFunc where
 /-- Checks the mode, the name of the function and the number of the parameters. -/
 def checkMode (dialect : Dialect) (mode : Mode) (fn : IrFunc) : Except String Unit := do
   match dialect, mode with
-  | .postgresql, .function | .sqlite, .expr => pure ()
-  | .sqlite, .check =>
+  | .postgresql, .function | _, .expr => pure ()
+  | _, .check =>
     unless fn.result == {scalar := .bool} do throw "the check mode needs a function whose result is Bool"
   | _, _ => throw s!"{dialect.name} has no {mode.name} mode"
-  if dialect == .postgresql then fn.sqlName.checkFunctionName
+  if mode == .function then fn.sqlName.checkFunctionName
   if fn.params.size > maxParams then throw s!"has {fn.params.size} parameters; the limit is {maxParams}"
 
 /-- The size of the SQL expression, computed without building it. -/
