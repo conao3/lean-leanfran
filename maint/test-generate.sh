@@ -352,10 +352,10 @@ expect_error "${table/rust/cpp}"'path = "_demo"\nmodules = ["Choice"]\n' \
     "leanfran.toml:5:8: error: invalid C++ namespace: _demo"
 if [[ $lang == clojure ]]; then
     table=${table/rust/clojure}
-    expect_error "$table"'path = "p"\nmodules = ["Choice"]\nbind = { "Choice" = "q" }\n' \
-        "leanfran.toml:7:8: error: 'bind' is not supported for clojure; generated namespaces pass values as maps"
-    expect_error "$table"'path = "p"\nmodules = [{ name = "Choice", bind = { "Choice" = "q" } }]\n' \
-        "leanfran.toml:6:12: error: 'bind' is not supported for clojure; generated namespaces pass values as maps"
+    expect_error "$table"'path = "p"\nmodules = ["Choice"]\nbind = { "Choice" = "1st" }\n' \
+        "leanfran.toml:1:1: error: invalid Clojure namespace: 1st"
+    expect_error "$table"'path = "p"\nmodules = [{ name = "Choice", bind = { "Choice" = "1st" } }]\n' \
+        "leanfran.toml:1:1: error: invalid Clojure namespace: 1st"
     expect_error "$table"'path = "p"\nmodules = [{ name = "Choice", as = "1st" }]\n' \
         "leanfran.toml:6:12: error: '1st' is not a Clojure namespace; supply one with 'as' for module 'Choice'"
     expect_error "$table"'path = "p"\ntarget = "js"\nmodules = ["Choice"]\n' \
@@ -683,7 +683,7 @@ for name in $names; do
     grep -Fq "$name" compare/same.json || fail "module generate of Same lacks $name: $(cat compare/same.json)"
 done
 
-if [[ $lang != clojure && $lang != c ]]; then
+if [[ $lang != c ]]; then
     outer=outer inner=inner
     if [[ $lang == ruby ]]; then outer=Outer inner=Inner; fi
     if [[ $lang == swift || $lang == csharp || $lang == elixir ]]; then outer=External.Outer inner=External.Inner; fi

@@ -3,7 +3,7 @@ leanfran		stderr	252	usage: leanfran --lang clojure <command> [options]
 leanfran	--help	stdout	0	usage: leanfran --lang clojure <command> [options]
 leanfran	-h	stdout	0	usage: leanfran --lang clojure <command> [options]
 leanfran	--version	stdout	0	leanfran {version} (Lean {lean})
-leanfran	--generator-version	stdout	0	4
+leanfran	--generator-version	stdout	0	{int}
 leanfran	module generate --module-name A --clojure-namespace a --target js	stderr	252	leanfran: expected target 'clj' or 'cljc', got 'js'
 leanfran	help	stderr	252	leanfran: unknown command 'help'
 leanfran	frobnicate	stderr	252	leanfran: unknown command 'frobnicate'
@@ -42,7 +42,8 @@ leanfran	module generate --module-name A	stderr	252	leanfran: --clojure-namespac
 leanfran	module generate --bogus	stderr	252	leanfran: unknown option '--bogus' for module generate
 leanfran	module generate --strip-namespace A	stderr	252	leanfran: unknown option '--strip-namespace' for module generate
 leanfran	module generate --no-forms-only	stderr	252	leanfran: unknown option '--no-forms-only' for module generate
-leanfran	module generate --type-module A=b	stderr	252	leanfran: unknown option '--type-module' for module generate
+leanfran	module generate --module-name A --clojure-namespace a --type-module B	stderr	252	leanfran: expected '--type-module <Name>=<target>', got '--type-module B'
+leanfran	module generate --batch a.json --type-module B=b	stderr	252	leanfran: '--type-module' cannot be used with '--batch'
 leanfran	module generate --lake-dir .	stderr	252	leanfran: unknown option '--lake-dir' for module generate
 leanfran	module generate --module-name	stderr	252	leanfran: missing value for '--module-name'
 leanfran	module generate --roots --output json	stderr	252	leanfran: missing value for '--roots'

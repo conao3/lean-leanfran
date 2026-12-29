@@ -3,10 +3,17 @@
 `leanfran generate` compiles the modules of your Lake packages to every language you list in `leanfran.toml`. One command replaces a `leanfran --lang <language> module generate` command per module: it builds the packages, binds the types that the generated modules share, and writes the files.
 
 ```sh
-leanfran generate [--dir <dir>] [--output json|text]
+leanfran generate [--check | --prune] [--only <lang> ...] [--jobs <N>] [--dir <dir>] [--output json|text]
 ```
 
 `--dir` is the directory of `leanfran.toml` (default: the working directory). The paths in the file are relative to it. `lake` comes from `$LAKE`, then `PATH`.
+
+- `--check` builds in a temporary copy of the project without touching `.lake` or output directories, prints `missing:`, `changed:`, and `orphan:` lines on standard error, and exits with `1` when any output differs.
+- `--prune` removes orphan generated files from the configured `output-dir` directories after a successful run (`--check` and `--prune` cannot be combined).
+- `--only <lang>` runs only the batches of the listed languages after checking all `[[generate]]` tables for conflicts.
+- `--jobs <N>` sets the maximum number of concurrent language batches (default: `$JOBS` or `4`).
+
+`leanfran generate` stages outputs before placement, keeps existing files untouched when their bytes do not change, and refuses to overwrite handwritten files (exit code `254`).
 
 ## The file
 
@@ -41,11 +48,12 @@ modules = [
 | `output-dir` | yes | The directory of the generated code |
 | `path` | Rust, Python, Go, PHP, Clojure, Java, Ruby, Swift, C#, Elixir, Kotlin, and C++ | The Rust module path, Python package, Go import path, PHP namespace, Clojure namespace prefix, Java package prefix, Ruby module prefix, Swift target module name, Elixir module prefix, C# namespace, Kotlin package, or C++ namespace. TypeScript, C, Dart, Zig, Emacs Lisp, SQL, Verilog, and DynamoDB tables reject it |
 | `modules` | yes | The modules to compile: a module name, a glob, or a table |
-| `bind` | no | Types defined outside the table: a Lean namespace and the path of its types in the language. Clojure, C, Emacs Lisp, SQL, Verilog, and DynamoDB tables reject it |
+| `bind` | no | Types defined outside the table: a Lean namespace and the path of its types in the language. C, Emacs Lisp, SQL, Verilog, and DynamoDB tables reject it |
 | `target` | no | Clojure only. `"clj"` (default) or `"cljc"` for shared Clojure and ClojureScript output |
-| `roots` | no | SQL, Verilog, and DynamoDB only. An array of fully qualified Lean definitions. A module's array replaces the table's array |
+| `roots` | no | An array of fully qualified Lean definitions. A module's array replaces the table's array |
+| `skipped` | no | `"report"` (default) or `"error"` to fail with exit code 254 when any definition or type is skipped |
 | `dialect` | SQL | `"postgresql"` or `"sqlite"` |
-| `mode` | no | SQL only. PostgreSQL supports `"function"`. SQLite supports `"expr"` (default) and `"check"` |
+| `mode` | no | SQL only. PostgreSQL supports `"function"` (default), `"expr"`, and `"check"`. SQLite supports `"expr"` (default) and `"check"` |
 | `sequential` | no | Verilog only. An array of step functions of type `σ → ι → σ × ο` |
 | `init` | with `sequential` | Verilog only. One initial state definition per step function, in the same order |
 | `allow-comb-div` | no | Verilog only. Set to `true` to allow variable divisors wider than 16 bits. Defaults to `false` |
@@ -55,7 +63,7 @@ An entry of `modules` is one of:
 
 - a module name, `"Shop.Cart"`;
 - a glob in Lake's notation: `"Shop.*"` is `Shop` and every module below it, `"Shop.+"` is every module below it. A glob matches the modules that `lake build` built in the package;
-- a table `{ name = "Shop.Cart", as = "cart", bind = { ... } }`. `as` names the generated code within `output-dir`. Use a relative name with no empty, `.`, or `..` components. `bind` applies to this module only.
+- a table `{ name = "Shop.Cart", as = "cart", bind = { ... }, roots = [...] }`. `as` names the generated code within `output-dir`. Use a relative name with no empty, `.`, or `..` components. `bind` and `roots` apply to this module only.
 
 ## Names and files
 
@@ -66,7 +74,7 @@ An entry of `modules` is one of:
 | Go | The last component in lower case, `Shop.Cart` → `cart` | The package `<name>` in `<output-dir>/<name>/` | `<path>/<name>` |
 | TypeScript | Module components separated by slashes, `Shop.Cart` → `Shop/Cart` | `<output-dir>/<name>.ts` | A relative import between the generated files, including the `.ts` extension |
 | PHP | The last component, `Shop.Cart` → `Cart` | PSR-4 classes in `<output-dir>/<name>/` | `<path>\<name>` |
-| Clojure | Module components in kebab case, separated by dots, `Shop.LineItem` → `shop.line-item` | The namespace `<path>.<name>` in `<output-dir>`, `shop.gen.shop.line-item` → `<output-dir>/shop/gen/shop/line_item.clj` (or `.cljc` with `target = "cljc"`) | None: values are maps |
+| Clojure | Module components in kebab case, separated by dots, `Shop.LineItem` → `shop.line-item` | The namespace `<path>.<name>` in `<output-dir>`, `shop.gen.shop.line-item` → `<output-dir>/shop/gen/shop/line_item.clj` (or `.cljc` with `target = "cljc"`) | `<path>.<name>` |
 | C | The last component in snake case, `Shop.LineItem` → `line_item`, used as the C prefix | `<name>.h`, `<name>.c`, and the other files of `leanfran --lang c module generate` in `<output-dir>/<name>/` | None: each module defines its own types |
 | Java | The last component in lower case, `Shop.Cart` → `cart` | Java sources in `<output-dir>/<full package as directories>/`, with a facade and one file per public type | `<path>.<name>` |
 | Ruby | The last component in snake case, `Shop.LineItem` → `line_item` | `<output-dir>/<name>.rb` | `<path>::LineItem` |
@@ -84,7 +92,7 @@ An entry of `modules` is one of:
 
 For PHP, map the `path` namespace to `output-dir` in Composer's PSR-4 configuration. Use a TOML literal string such as `path = 'App\Lean'` for the namespace. The module name in the table, after applying `as`, determines the subdirectory, namespace suffix, and facade name. Supply an `as` value with a valid PHP identifier when the default name cannot be used.
 
-For Clojure, `output-dir` is a source directory on the classpath, and each module becomes the same file as `leanfran --lang clojure module generate --module-name <module> --clojure-namespace <path>.<name>` writes. Set `target = "cljc"` to emit `<name>.cljc` for shared JVM Clojure and ClojureScript namespaces (`--target cljc`). `as` replaces the name after `path` with dot-separated segments that start with a letter and contain letters, digits, `-`, and `_`. A Clojure namespace passes structures as maps, so it does not define types and does not need `bind`.
+For Clojure, `output-dir` is a source directory on the classpath, and each module becomes the same file as `leanfran --lang clojure module generate --module-name <module> --clojure-namespace <path>.<name>` writes. Set `target = "cljc"` to emit `<name>.cljc` for shared JVM Clojure and ClojureScript namespaces (`--target cljc`). `as` replaces the name after `path` with dot-separated segments that start with a letter and contain letters, digits, `-`, and `_`. A table or module can bind external Lean namespaces with `bind = { "Shop.Money" = "common.money" }` so the generated namespace requires `common.money` for those types instead of registering duplicate descriptors.
 
 For C, each module becomes the same files as `leanfran --lang c module generate --module-name <module> --prefix <name> --output-dir <output-dir>/<name>` writes. Build its library in the Lake package with `leanfran --lang c build --output-dir <output-dir>/<name>`, as described in the [C guide](c-guide.md#module-generate-and-build). The table rejects `path`, because the name of a module is the prefix of its C names. `as` replaces the prefix with an ASCII identifier that starts with a letter, contains letters, digits, and `_`, and is neither `lf` nor `leanfran`. The names of a table differ in more than letter case.
 
@@ -217,7 +225,7 @@ Emacs Lisp, SQL, Verilog, and DynamoDB reject `path`, `bind` (including module b
 
 Each module needs a distinct destination. Emacs Lisp uses the Lean module name for the function prefix and the feature provided by the file.
 
-For `postgresql`, SQL generates PostgreSQL functions (`mode = "function"`). For `sqlite`, select one definition per module for an expression or a Boolean definition for a `CHECK` constraint. Without explicit roots, SQL uses the module's public definitions.
+For `postgresql`, SQL generates PostgreSQL functions (`mode = "function"`, the default), standalone expressions (`mode = "expr"`), or `CHECK` constraints (`mode = "check"`). For `sqlite`, select one definition per module for an expression (`mode = "expr"`, the default) or a Boolean definition for a `CHECK` constraint (`mode = "check"`). Without explicit roots, SQL uses the module's public definitions.
 
 Verilog generates combinational modules for `roots` and clocked modules for `sequential`. When both arrays are empty, it uses all public definitions as combinational roots.
 
@@ -268,7 +276,7 @@ modules = ["Quota", { name = "Shop.Stock", as = "stock", attrs = ["reserved"], r
 
 ## Validate the project file
 
-Run `leanfran doctor [--dir <dir>] [--output json|text]` to see what the commands would use: the versions of `leanfran`, `lean` and `lake`, and the nearest `leanfran.toml` with its `[embed.<language>]` tables. It exits with 255 when `lean` or `lake` is not on PATH, when `lean` is not the version that `leanfran` was built with, or when `leanfran.toml` is invalid, and it builds and writes nothing.
+Run `leanfran doctor [--dir <dir>] [--output json|text]` to inspect the toolchain and project configuration: the versions of `leanfran`, `lean`, and `lake` (`$LAKE`, including the Lean version bundled with `lake`), `lean-toolchain`, the nearest `leanfran.toml` with its `[embed.<language>]` and `[[generate]]` tables, and pinned `leanfran` runtime versions in project lockfiles (`Cargo.lock`, `deps.edn`, `uv.lock`, `package-lock.json`, and `go.mod`). It exits with 255 when `lean` or `lake` cannot run, when a toolchain or runtime version does not match `leanfran`, or when `leanfran.toml` is invalid, and it builds and writes nothing.
 
 Run `leanfran config check [--dir <dir>] [--output json|text]` to check the shared settings, `[embed.<language>]` tables, and `[[generate]]` entries without running Lake, loading any host-language packages, or writing generated files. Like `status`, it searches from `--dir` (default: the working directory) upwards for the nearest `leanfran.toml`. A configuration with no embed or generate entries is valid.
 
@@ -393,6 +401,7 @@ clang = "clang++"
 | `output-dir`, `namespace` of `[embed.cpp]` | `"leanfran-cpp"`, `"lean"` | The output directory and the outer C++ namespace for embedded blocks |
 | `compile-commands`, `cxxflags`, `clang` of `[embed.cpp]` | `"compile_commands.json"`, `[]`, `"clang++"` | Compilation database, fallback compiler flags, and Clang executable for `LEANFRAN_MODEL` |
 | `paths` of [`[embed.rust]`](rust-guide.md#configuration) | `["."]` | The directories of the crates |
+| `export-lean-dir` of `[embed.<language>]` | none | Directory inside the project where `sync` exports the generated Lean source (`<export-lean-dir>/<block-path>`) of each block and tracks its hash in `leanfran.manifest.json` |
 
 For Java, `sync` compiles the annotated Lean modules with the matching JDK host JAR and emits Java sources under the block's package directory. `check` translates pure static `@Model` and `@Ensure` methods with the JDK compiler API, verifies their obligations and the blocks' Lean theorems, and records `@[csimp]` replacements for proved unconditional refinements.
 
@@ -453,6 +462,7 @@ app.facts:facts [unfinished]: sorry
 |---|---|
 | `sorry` | The declaration has a `sorry`, or is a theorem that rests on one |
 | `axioms` | It is an `axiom` of the block, or rests on an axiom other than `propext`, `Quot.sound` and `Classical.choice` (`native_decide` adds one) |
+| `replaced` | A definition in the block uses `@[implemented_by]`, unsafe recursion, or an `@[extern]` target for another language |
 | `failed` | The kernel rejects the theorem or a declaration that it uses |
 | `stale` | `status` only, as `<block> [theorems]: stale`: the block, a block that it uses, or a setting changed after the last `check` |
 
@@ -515,7 +525,7 @@ A generated Clojure function does not check its arguments, so a spec that comput
 {"blocks":[{"file":"src/app/_lean/arith.py","name":"app:arith","status":"missing"}],"functions":[{"id":"app:square","label":"refines","status":"proved"}],"theorems":[{"block":"app:arith","name":"unfinished","status":"sorry"}]}
 ```
 
-A row of `blocks` has the status `stale` (with `"changed":true` when the content of the block differs, and without it when only a setting or a version does), `missing` (with the missing `file`) or `removed`. A row of `theorems` has a status of the [theorems](#theorems-of-the-blocks); a `stale` row has no `name`. A row of `functions` has a status of the lock, `stale` or `removed`; a removed function has no `label`. Without `--lang`, the object has one such object for each language, as in `{"go":{"blocks":[],"functions":[],"theorems":[]}}`. A language whose command prints no rows because it fails has `{"error":{"code":255,"message":"..."}}` instead, with the exit code of its command and the last line of its message, so every `[embed.<language>]` table has a key.
+A row of `blocks` has the status `stale` (with `"changed":true` when the content of the block differs, and without it when only a setting or a version does), `missing` (with the missing `file`) or `removed`. A row of `theorems` has a status of the [theorems](#theorems-of-the-blocks); a `stale` row has no `name`. A row of `functions` has a status of the lock, `stale` or `removed`; a removed function has no `label`, and a `proved` function whose `@[csimp]` replacement applies includes `"replaces":"<Name>"` (`(replaces <Name>)` in text output). `check --output json` runs `check` and prints the same JSON object, while `sync --output json` prints `{"blocks":0,"changed":0,"removed":0}` with the counts of the run. Without `--lang`, the output object has one entry for each configured language, as in `{"go":{"blocks":[],"functions":[],"theorems":[]}}`. A language whose command prints no rows because it fails has `{"error":{"code":255,"message":"..."}}` instead, with the exit code of its command and the last line of its message, so every `[embed.<language>]` table has a key.
 
 ### The proofs
 
@@ -531,7 +541,7 @@ Lean runs an `initialize` declaration once when a program starts. Generated modu
 
 ## Shared types
 
-A `[[generate]]` table shares one definition of each supported Lean type, except in Clojure, C, Emacs Lisp, SQL, Verilog, and DynamoDB. The module that declares a structure or inductive type without parameters generates its definition, even when the module has no public functions. A concrete type with parameters, such as `Packet Status`, goes in the first module that needs it. A type declared in a module outside the table follows the same rule.
+A `[[generate]]` table shares one definition of each supported Lean type, except in C, Emacs Lisp, SQL, Verilog, and DynamoDB. The module that declares a structure or inductive type without parameters generates its definition, even when the module has no public functions. A concrete type with parameters, such as `Packet Status`, goes in the first module that needs it. A type declared in a module outside the table follows the same rule.
 
 The compiler generates modules in Lean's import order and uses the path and name of the definition already generated for each type. A module can use types from another module with a parent or child namespace. The module where Lean declares a type determines its ownership, regardless of the type's namespace.
 
@@ -539,8 +549,8 @@ Use `bind` to refer to types defined elsewhere, including types generated by ano
 
 TypeScript resolves relative `bind` specifiers from the generated file that imports them. Use module-level `bind` when files in different directories need different relative specifiers.
 
-The summary lists the modules of each Lake package and language in their configured order after glob expansion. `--output text` prints one line per module, and `leanfran: skipped <name>: <reason>` on standard error for each definition or type without generated code. `--output json` prints one array for all languages, in the form that `module generate --output json` prints: `module`, `files`, `functions`, `externs`, `skipped`, `data`, and `error` for a module that failed.
+The summary lists the modules of each Lake package and language in their configured order after glob expansion. `--output text` prints one line per module, and `leanfran: skipped <name>: <reason>` on standard error for each definition or type without generated code. `--output json` prints one array for all languages, in the form that `module generate --output json` prints (`module`, `files`, `functions`, `externs`, `skipped`, `data`, and `error` for a module that failed) plus `lang` and the 1-based `table` index.
 
 ## Exit codes
 
-`0` success; `252` a missing `leanfran.toml`, one without `[[generate]]`, or invalid parameters; `254` an error in the project, such as an invalid `leanfran.toml` (`leanfran.toml:<line>:<column>: error: <message>`), a missing `lake-dir`, a failed `lake build`, or a module that cannot be converted; `255` other errors, such as a missing `lake` or a Lake package that uses another Lean version. The modules after a failed one are still generated, and the command exits with the largest code of its languages.
+`0` success; `1` `--check` found missing, changed, or orphan generated files; `252` a missing `leanfran.toml`, one without `[[generate]]`, or invalid parameters; `254` an error in the project, such as an invalid `leanfran.toml` (`leanfran.toml:<line>:<column>: error: <message>`), a missing `lake-dir`, a failed `lake build`, a skipped item under `skipped = "error"`, a handwritten destination file, or a module that cannot be converted; `255` other errors, such as a missing `lake` or a Lake package that uses another Lean version. The modules after a failed one are still generated, and the command exits with the largest code of its languages.

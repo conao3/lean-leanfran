@@ -31,28 +31,28 @@ if [[ $lang == c ]]; then
         grep -Fq "$reason" compare/rejected.json || fail "$(cat compare/rejected.json)"
     done
 elif [[ $lang == clojure ]]; then
-    roots+=(higher)
+    roots=(record variant containers finite widths refined checked binary basic)
     module_generate Contract compare/discovered
-    for name in undecidable envelope evidence unbounded; do
-        grep -Eq "\"name\":\"Contract\.$name\",\"reason\":\"[^\"]*Decidable" compare/discovered.json ||
+    for name in undecidable envelope evidence unbounded higher nested; do
+        expected=Decidable
+        if [[ $name == higher || $name == nested ]]; then expected='unsupported Clojure public type'; fi
+        grep -Eq "\"name\":\"Contract\.$name\",\"reason\":\"[^\"]*$expected" compare/discovered.json ||
             fail "Contract.$name: expected a skipped root in $(cat compare/discovered.json)"
         status=0
         module_generate Contract compare/rejected --roots Contract.record "Contract.$name" || status=$?
         [[ $status == 254 ]] || fail "Contract.$name: expected status 254"
-        grep -Fq Decidable compare/rejected.json || fail "$(cat compare/rejected.json)"
+        grep -Fq "$expected" compare/rejected.json || fail "$(cat compare/rejected.json)"
     done
 elif [[ $lang == java || $lang == ruby || $lang == swift || $lang == csharp || $lang == elixir || $lang == kotlin || $lang == dart || $lang == zig || $lang == cpp ]]; then
     roots+=(higher undecidable envelope evidence unbounded binary basic)
 else
-    roots+=(higher undecidable)
+    roots+=(higher undecidable binary basic)
 fi
 module_generate Contract "$path" "${args[@]}" --roots "${roots[@]/#/Contract.}"
 exports=public
 if [[ $lang == c ]]; then exports=functions; fi
 for name in "${roots[@]}"; do
     case "$lang:$name" in
-        rust:refined) reason=Subtype ;;
-        rust:checked|rust:undecidable) reason='proof fields' ;;
         python:nested|python:aliasResult|python:patchValue|python:optionalUnit|typescript:nested|php:nested) reason=Option ;;
         clojure:*) reason='' ;;
         *:higher) reason='function type' ;;
@@ -75,13 +75,16 @@ expect_contract() {
     done
 }
 case $lang in
-    rust) expect_contract "$path.rs" 'Vec<Vec<Option<u8>>>' 'Option<Option<rt::Nat>>' 'fin_to_lean(x, 256)' ;;
-    python) expect_contract "$path.py" 'list[list[UInt8 | None]]' 'Gt(0), Le(7)' 'MaxLen(3)' ;;
-    typescript) expect_contract "$path.ts" 'readonly (number | null)[]' 'L.finDesc(256n)' 'exclusiveMinimum: 0, maximum: 7' 'maxLength: 3' ;;
-    clojure) expect_contract "$path.clj" '[:list [:array [:option :u8]]]' '[:fin 256]' '[:subtype :nat' ':lean/params [:raw] :lean/result :raw' ':lean/params [:raw] :lean/result :nat' ;;
-    php) expect_contract "$path/Internal/LeanContract.php" '"exclusiveMinimum" => "0"' '"maximum" => "7"' '"maxLength" => "3"' ;;
+    rust) expect_contract "$path.rs" 'Return the row unchanged.' 'Vec<Vec<Option<u8>>>' 'Option<Option<rt::Nat>>' 'fin_to_lean(x, 256)' ;;
+    python) expect_contract "$path.py" 'Return the row unchanged.' 'list[list[UInt8 | None]]' 'Gt(0), Le(7)' 'MaxLen(3)' ;;
+    typescript) expect_contract "$path.ts" 'Return the row unchanged.' 'readonly (number | null)[]' 'L.finDesc(256n)' 'exclusiveMinimum: 0, maximum: 7' 'maxLength: 3' ;;
+    clojure) expect_contract "$path.clj" 'Return the row unchanged.' '[:list [:array [:option :u8]]]' '[:fin 256]' '[:subtype :nat' ':bytes' ;;
+    php)
+        expect_contract "$path/Api.php" 'Return the row unchanged.'
+        expect_contract "$path/Internal/LeanContract.php" '"exclusiveMinimum" => "0"' '"maximum" => "7"' '"maxLength" => "3"'
+        ;;
     go)
-        expect_contract "$path/leanfran_funcs_gen.go" 'Containers(a0 [][]*uint8)' 'Nested(a0 ***big.Int)'
+        expect_contract "$path/leanfran_funcs_gen.go" 'Return the row unchanged.' 'Containers(a0 [][]*uint8)' 'Nested(a0 ***big.Int)'
         expect_contract "$path/leanfran_types_gen.go" '"exclusiveMinimum": "0"' '"maximum": "7"' '"maxLength": "3"'
         ;;
     swift)

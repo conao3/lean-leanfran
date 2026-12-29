@@ -52,6 +52,8 @@
 (assert (= 4 (contract/refined 4)))
 (assert (= 0 (contract/finite 0)))
 (assert (= 255 (contract/finite 255)))
+(assert (= [0 255] (mapv #(bit-and % 0xff) (contract/binary (byte-array [0 -1])))))
+(assert (= 9 (contract/basic 9)))
 (doseq [n [1 7]]
   (let [ticket {:count n :label "猫猫猫"}]
     (assert (= ticket (contract/checked ticket)))))
