@@ -14,7 +14,7 @@ inductive Doc where
   | str (s : String)
   | arr (values : Array Doc)
   | obj (fields : Array (String × Doc))
-  deriving BEq, Inhabited
+  deriving BEq, Hashable, Inhabited
 
 namespace Doc
 
@@ -41,6 +41,14 @@ partial def pretty (doc : Doc) (indent : String := "") : String :=
   | .obj fields => block "{" "}" (fields.map fun (key, value) => s!"{(Json.str key).compress}: {value.pretty inner}")
   | _ => line
 
+/-- Count the request nodes in the emitted document, including each shared value only once per branch. -/
+partial def requestNodes : Doc → Nat
+  | .obj fields =>
+    let node := fields.any fun (key, _) => ["op", "param", "const"].contains key
+    fields.foldl (fun total entry => total + entry.2.requestNodes) (if node then 1 else 0)
+  | .arr entries => entries.foldl (fun total entry => total + entry.requestNodes) 0
+  | _ => 0
+
 end Doc
 
 namespace Emit
@@ -61,7 +69,16 @@ def format : String := "leanfran.dynamodb.v1"
 
 /-! Request expressions. -/
 
+structure Metrics where
+  maxExpressionBytes : Nat := 0
+  maxExpressionBytesBranch : Nat := 0
+  maxOperators : Nat := 0
+  maxOperatorsBranch : Nat := 0
+  requestNodes : Nat := 0
+  deriving Inhabited, ToJson
+
 structure PrintState where
+  metrics : Metrics := {}
   graph : Graph
   nodes : Nat := 0
 
@@ -136,7 +153,8 @@ where
 
 /-- The placeholders of an expression in the order of their first use. -/
 structure Names where
-  attributes : Array (String × Nat) := #[]
+  attributes : Array (String × Doc) := #[]
+  index : Std.HashMap Doc String := {}
   values : Array (String × Doc) := #[]
   operators : Nat := 0
 
@@ -160,24 +178,28 @@ private abbrev TextM := StateT Names PrintM
 private def isPlain (name : String) : Bool := name.toList.all fun c => c.isAlphanum || c == '_'
 
 /-- The placeholder of an attribute: its name, or a number if DynamoDB does not accept the name there. -/
-private def placeholderOf (params : Array Param) (idx : Nat) : String := Id.run do
-  let name := params[idx]!.name
-  if isPlain name then return s!"#{name}"
-  let mut out := s!"a{idx}"
-  while params.any fun p => p.name == out do out := out ++ "_"
-  return s!"#{out}"
+private def segment (name : String) : TextM String := do
+  let mut placeholderName := name
+  unless isPlain name do
+    let all := (← read).flatMap fun p => p.segments
+    placeholderName := s!"a{all.idxOf name}"
+    while all.contains placeholderName do placeholderName := placeholderName ++ "_"
+  let key := "#" ++ placeholderName
+  unless (← get).attributes.any fun a => a.1 == key do
+    modify fun s => {s with attributes := s.attributes.push (key, .str name)}
+  return key
+
+private def renderPath (segments : Array String) : TextM String := do
+  return ".".intercalate (← segments.mapM segment).toList
 
 private def nameOf (idx : Nat) : TextM String := do
-  let name := placeholderOf (← read) idx
-  unless (← get).attributes.any fun a => a.1 == name do
-    modify fun s => {s with attributes := s.attributes.push (name, idx)}
-  return name
+  renderPath (← read)[idx]!.segments
 
 private def slot (type : String) (expr : Doc) : TextM String := do
   let value := Doc.obj #[("ddbType", .str type), ("expr", expr)]
-  if let some (name, _) := (← get).values.find? fun v => v.2 == value then return name
+  if let some name := (← get).index[value]? then return name
   let name := s!":v{(← get).values.size}"
-  modify fun s => {s with values := s.values.push (name, value)}
+  modify fun s => {s with index := s.index.insert value name, values := s.values.push (name, value)}
   return name
 
 private def test (s : String) (operators : Nat := 1) : TextM Text := do
@@ -185,12 +207,12 @@ private def test (s : String) (operators : Nat := 1) : TextM Text := do
   return .test s
 
 private def path (p : Path) : TextM String :=
-  nameOf p.idx
+  renderPath p.segments
 
 /-- Whether a test of the same conjunction is false for the values outside the range or the names of the type. -/
 private def bounds (graph : Graph) (idx : Nat) (scalar : Scalar) : Cond → Bool
   | .atom (.oneOf other _) => other == idx
-  | .atom (.cmp op {idx := other} (.value node nonneg)) =>
+  | .atom (.cmp op {idx := other, ..} (.value node nonneg)) =>
     other == idx && match scalar with
       | .nat => nonneg && (op matches .eq | .ge | .gt)
       | .fixed .. => op == .eq && graph.nodes[node]!.range.within scalar.range
@@ -244,6 +266,7 @@ private partial def expression (c : Cond) : TextM Text := do
   | .atom a =>
     match ← atom a with
     | .and #[one] => return one
+    | .and parts => connective .and parts
     | text => return text
   | .and cs =>
     let parts ← cs.mapIdxM fun i c => do
@@ -256,6 +279,26 @@ where
   connective (make : Array Text → Text) (parts : Array Text) : TextM Text := do
     modify fun s => {s with operators := s.operators + (parts.size - 1)}
     return make parts
+
+/-- All record ancestors must be maps, even when every field is optional. -/
+private def guarded (c : Cond) : TextM Text := do
+  let mut seen : Std.HashSet (Array String) := {}
+  let mut guards := #[]
+  for p in ← read do
+    unless p.item do continue
+    for depth in [1:p.segments.size] do
+      let parent := p.segments.extract 0 depth
+      if seen.contains parent then continue
+      seen := seen.insert parent
+      let name ← renderPath parent
+      let kind ← slot "S" (constant (.str "M"))
+      guards := guards.push (← test s!"attribute_type({name}, {kind})")
+  let body ← expression c
+  if guards.isEmpty then return body
+  modify fun s => {s with operators := s.operators + guards.size}
+  match body with
+  | .and parts => return .and (guards ++ parts)
+  | _ => return .and (guards.push body)
 
 /-- The request nodes whose values become numbers of DynamoDB, with whether they are known to be natural numbers. -/
 private partial def numbers (params : Array Param) : Cond → Array (NodeId × Bool)
@@ -275,19 +318,25 @@ private def bounded (params : Array Param) (node : NodeId) (c : Cond) : Build No
     node ← Build.conj node guard
   return node
 
-private def branch (node : NodeId) (c : Cond) : PrintM Doc := do
+private def branch (i : Nat) (node : NodeId) (c : Cond) : PrintM Doc := do
   let common := fun (allow : Bool) (expression : Doc) (names values : Array (String × Doc)) => return Doc.obj #[
     ("when", ← request node), ("allow", .bool allow), ("conditionExpression", expression),
     ("expressionAttributeNames", .obj names), ("expressionAttributeValues", .obj values)]
   if let .const b := c then return ← common b .null #[] #[]
-  let (text, names) ← (expression c).run {}
+  let (text, names) ← (guarded c).run {}
   let text := text.string
   if text.utf8ByteSize > maxExpressionBytes then
     throw s!"a condition expression has {text.utf8ByteSize} bytes; the limit is {maxExpressionBytes}"
   if names.operators > maxOperators then
     throw s!"a condition expression has {names.operators} operators and functions; the limit is {maxOperators}"
-  let params ← read
-  common true (.str text) (names.attributes.map fun (name, idx) => (name, .str params[idx]!.name)) names.values
+  modify fun s =>
+    let m := s.metrics
+    let m := if text.utf8ByteSize > m.maxExpressionBytes then
+      {m with maxExpressionBytes := text.utf8ByteSize, maxExpressionBytesBranch := i} else m
+    let m := if names.operators > m.maxOperators then
+      {m with maxOperators := names.operators, maxOperatorsBranch := i} else m
+    {s with metrics := m}
+  common true (.str text) names.attributes names.values
 
 private def parameter (p : Param) : Doc := .obj #[("name", .str p.name), ("leanType", .str p.leanType),
   ("ddbType", .str p.scalar.ddbType), ("optional", .bool p.optional)]
@@ -297,6 +346,7 @@ structure Condition where
   leanName : String
   name : String
   doc : Doc
+  metrics : Metrics
   branches : Nat
   deriving Inhabited
 
@@ -316,10 +366,10 @@ def condition (library : Library) (attrs : Array String) (strip root : Name) : C
       let isDenied : NodeId × Cond → Bool := fun (_, c) => c == .const false
       return cases.filter (fun x => !isDenied x) ++ cases.filter isDenied
     let (cases, {graph, ..}) ← (lowered.run params).run {graph}
-    let (branches, _) ← ((cases.mapM fun (node, c) => branch node c).run params).run {graph}
+    let (branches, state) ← ((cases.mapIdxM fun i (node, c) => branch i node c).run params).run {graph}
     let name := conditionName strip root
     let list (item : Bool) : Doc := .arr ((params.filter fun p => p.item == item).map parameter)
-    return {leanName, name, branches := branches.size, doc := .obj #[("name", .str name), ("leanName", .str leanName),
+    return {leanName, name, metrics := {state.metrics with requestNodes := (Doc.arr branches).requestNodes}, branches := branches.size, doc := .obj #[("name", .str name), ("leanName", .str leanName),
       ("itemAttributes", list true), ("requestParams", list false), ("branches", .arr branches)]}
 
 def document (generator : String) (module : Name) (conditions : Array Condition) : String :=

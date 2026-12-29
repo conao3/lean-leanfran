@@ -103,8 +103,39 @@ def parameterNames (name : Name) : MetaM (Array String) := do
       | .str .anonymous text => text
       | other => other.toString
 
-/-- The parameters of a definition whose result is a `Bool`. -/
-def parameters (attrs : Array String) (name : Name) : MetaM (Array Param) := do
+/-- A scalar leaf has a stable index in the graph. Keep the path components separate even for quoted names. -/
+private partial def describe (source : Expr) (segments : Array String) (item : Bool) :
+    StateT (Array Param) MetaM Eval.Input := do
+  let type ← reduce source
+  if let .const n _ := type then
+    let env ← getEnv
+    if isStructure env n && !Domain.isOpaque n && (← scalar? type).isNone then
+      let info ← getConstInfoInduct n
+      let fields := getStructureFields env n
+      if info.isRec || fields.isEmpty || info.numParams != 0 || info.numIndices != 0 || (← isProp type) then
+        unsupported type
+      if item && segments.size > 32 then reject type "a document path has more than 32 dereferences"
+      let mut inputs := #[]
+      for field in fields do
+        let text := Leanfran.componentString field
+        if item then
+          if let .error reason := checkAttributes #[text] then reject type reason
+        let some proj := getProjFnForField? env n field | unsupported type
+        let projection ← getConstInfo proj
+        let .forallE _ _ result _ := projection.type | unsupported type
+        if result.hasLooseBVars then reject type "a field depends on another value"
+        inputs := inputs.push (← describe result (segments.push text) item)
+      return .record inputs
+  let (scalar, optional) ← parameterType type
+  let name := if segments.size == 1 then segments[0]! else
+    (segments.foldl Name.str Name.anonymous).toString
+  let params ← get
+  let leanType := (if optional then "Option " else "") ++ scalarName scalar
+  set (params.push {name, segments, leanType, scalar, optional, item})
+  return .leaf params.size
+
+/-- The arguments and scalar parameters of a definition whose result is a `Bool`. -/
+def parameters (attrs : Array String) (name : Name) : MetaM (Array Eval.Input × Array Param) := do
   let some info := (← getEnv).find? name | throwError "unknown definition"
   if isPrivateName name then throwError "the definition is private"
   match info with
@@ -112,6 +143,8 @@ def parameters (attrs : Array String) (name : Name) : MetaM (Array Param) := do
   | .thmInfo _ => throwError "it is a theorem, not a definition"
   | _ => throwError "it is not a definition"
   forallTelescope info.type fun xs result => do
+    let mut names : Array String := #[]
+    let mut inputs := #[]
     let mut params : Array Param := #[]
     for (x, i) in xs.zipIdx do
       let decl ← x.fvarId!.getDecl
@@ -123,16 +156,27 @@ def parameters (attrs : Array String) (name : Name) : MetaM (Array Param) := do
       if decl.type.hasFVar then
         throwError "the type of the parameter {i + 1} `{decl.userName}` depends on another value"
       let name ← binderText (i + 1) decl.userName
-      if params.any fun p => p.name == name then throwError "two parameters have the name `{name}`"
-      let (scalar, optional) ← parameterType decl.type
-      let leanType := (if optional then "Option " else "") ++ scalarName scalar
-      params := params.push {name, leanType, scalar, optional, item := attrs.contains name}
+      if names.contains name then throwError "two parameters have the name `{name}`"
+      names := names.push name
+      let (input, leaves) ← (describe decl.type #[name] (attrs.contains name)).run params
+      params := leaves
+      inputs := inputs.push input
     let type ← reduce result
     unless type.isConstOf ``Bool do
       if type.isProp || (← isProp type) then
         throwError "the result is a proposition; use `decide` for a `Bool`"
       throwError "the result has the type `{type}`; a condition returns a `Bool`"
-    return params
+    -- Quote a literal dotted name if a projected field has the same spelling.
+    let projected := Std.HashSet.ofArray ((params.filter fun p => p.segments.size > 1).map fun p => p.name)
+    params := params.map fun p =>
+      if p.segments.size == 1 && projected.contains p.name then
+        {p with name := (Name.mkSimple p.name).toString}
+      else p
+    let mut seen : Std.HashSet String := {}
+    for p in params do
+      if seen.contains p.name then throwError "two parameters have the name `{p.name}`"
+      seen := seen.insert p.name
+    return (inputs, params)
 
 /-- The value of a parameter. The conditions of the constructors of an enumeration compare the text of its name. -/
 def input (idx : Nat) (p : Param) : Eval Value := do
@@ -161,13 +205,13 @@ structure Compiled where
 /-- The graph of a definition, or the reason why it has none. -/
 def compile (library : Library) (attrs : Array String) (name : Name) : CoreM (Except String Compiled) := do
   try
-    let params ← (Analyze.parameters attrs name).run'
+    let (inputs, params) ← (Analyze.parameters attrs name).run'
     if let some reason := library.rejected? name then return .error s!"uses `{name}`, but {reason}"
     for ax in ← collectAxioms name do
       if ax == ``sorryAx then return .error s!"`{name}` depends on `sorry`"
       unless Domain.allowedAxioms.contains ax do return .error s!"`{name}` depends on the axiom `{ax}`"
     let body : Eval NodeId := do
-      Eval.output (← Eval.call name (← params.zipIdx.mapM fun (p, i) => Analyze.input i p))
+      Eval.output (← Eval.call name (← inputs.mapM (Eval.Input.value fun i => Analyze.input i params[i]!)))
     let run := ((ReaderT.run body {env := ← getEnv, library}).run {}).run .empty
     let .ok ((result, _), graph) := run | return run.map fun _ => {leanName := "", params, graph := .empty, result := 0}
     -- The messages of the machine are more precise, so the static check comes last.

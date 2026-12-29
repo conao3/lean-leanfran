@@ -8,7 +8,7 @@ open Lean Leanfran
 
 namespace LeanDynamo.Cli
 
-def generatorVersion : String := "1"
+def generatorVersion : String := "2"
 
 structure Options where
   /-- The names of the parameters that are attributes of the stored item. -/
@@ -56,7 +56,8 @@ def generate (library : Library) (job : Module.Job Options) : CoreM Module.Summa
   return {module := job.module.toString, files
           functions := conditions.map fun c => {lean := c.leanName, name := c.name}
           data := Json.mkObj [("generator", generatorVersion), ("attrs", toJson attrs),
-            ("branches", toJson (conditions.map fun c => c.branches))]}
+            ("branches", toJson (conditions.map fun c => c.branches)),
+            ("metrics", toJson (conditions.map fun c => c.metrics))]}
 
 private def check (job : Module.Job Options) : Except String Unit := do
   for (name, i) in job.roots.zipIdx do

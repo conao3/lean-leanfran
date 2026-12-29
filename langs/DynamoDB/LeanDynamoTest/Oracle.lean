@@ -11,7 +11,7 @@ namespace LeanDynamoTest
 /-- The parameters of `Operations.lean` that are attributes of the stored item. -/
 def attributes : List String := ["a", "b", "n", "u8", "i16", "i32", "u64", "i64", "flag", "other", "data", "owner",
   "status", "level", "kind", "state", "count", "name", "enabled", "balance", "tiny", "key", "version", "row_id",
-  "data-type", "naïve"]
+  "data-type", "naïve", "profile", "profile.limits.remaining"]
 
 /-- The values of a type, with those at the edges of its range, and a few values whose combinations meet the edges of a
 comparison. -/
@@ -28,6 +28,15 @@ private def edges (lo hi : Int) : Array Int :=
 instance : Sample Nat :=
   ⟨#[0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 4, 5, 6, 7, 8, 10, 100, 2 ^ 64, 10 ^ 38 - 1, 10 ^ 38, 10 ^ 40], fun n => number n,
     #[0, 1, 2, 3]⟩
+instance : Sample Operations.Limits :=
+  let values : Array Operations.Limits := #[⟨none⟩, ⟨some 1⟩, ⟨some 2⟩]
+  let fields (v : Operations.Limits) := v.remaining.toList.map fun n => ("remaining", number (Int.ofNat n))
+  ⟨values, fun v => .mkObj [("M", .mkObj (fields v))], values⟩
+instance : Sample Operations.Profile :=
+  let values : Array Operations.Profile := #[⟨⟨none⟩, true⟩, ⟨⟨some 2⟩, true⟩, ⟨⟨some 1⟩, false⟩]
+  let fields (v : Operations.Profile) :=
+    [("limits", Sample.json v.limits), ("active", .mkObj [("BOOL", toJson v.active)])]
+  ⟨values, fun v => .mkObj [("M", .mkObj (fields v))], values⟩
 instance : Sample Int :=
   ⟨#[0, 0, 0, 1, 1, 1, 2, 2, 3, 4, 5, 7, -1, -1, -1, -2, -2, -3, -4, -5, -7, 2 ^ 64, -(2 ^ 64), 10 ^ 38 - 1, 1 - 10 ^ 38, 10 ^ 38,
     -(10 ^ 40)], number, #[0, 1, -1, 2]⟩
@@ -103,6 +112,7 @@ def Entry.json (e : Entry) (rows : Nat) : Json :=
 
 /-- Every definition of `Operations.lean` whose result is a `Bool`. -/
 def entries : List Entry := [
+  entry "withinLimit" Operations.withinLimit ["profile", "profile.limits.remaining", "asked"],
   entry "natAddLe" Operations.natAddLe ["a", "r", "q"],
   entry "natAddLt" Operations.natAddLt ["a", "r", "q"],
   entry "natAddEq" Operations.natAddEq ["a", "r", "q"],

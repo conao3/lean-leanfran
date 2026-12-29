@@ -21,7 +21,7 @@ nix develop
 In the shell that opens, build the compiler and add it to `PATH`:
 
 ```sh
-lake build leanfran
+lake build -v leanfran
 export PATH="$PWD/.lake/build/bin:$PATH"
 leanfran --lang dynamodb --version
 ```
@@ -61,7 +61,7 @@ end Stock
 Name the parameters that are attributes of the stored item with `--attrs`. The others, `qty` and `limit`, are parameters of the request.
 
 ```sh
-lake build
+lake build -v
 lake env leanfran --lang dynamodb module generate --module-name Stock \
   --attrs reserved --output-file stock.json
 ```
@@ -172,6 +172,23 @@ The result is a `Bool`. A parameter has one of these types:
 | `Int8` to `Int64`, `UInt8` to `UInt64` | `N` | The range of the type |
 | An inductive type whose constructors have no arguments | `S` | The name of a constructor, such as `active` for `Status.active` |
 | `Option` of one of these | The same type | The attribute does not exist for `none` |
+| A nonrecursive structure | `M` | A map of field names to attribute values |
+
+### Nested attributes
+
+Use a nonrecursive structure with named fields to describe a DynamoDB map. For example:
+
+```lean
+structure Limits where
+  remaining : Nat
+
+def fits (stock : Limits) (order : Limits) : Bool :=
+  order.remaining ≤ stock.remaining
+```
+
+With `--attrs stock`, store `{"stock": {"M": {"remaining": {"N": "4"}}}}` and pass the request as `**{"order.remaining": 2}` to the Python client. The document lists scalar fields in declaration order. Use the exact names in `requestParams` as keys.
+
+The expression checks `attribute_type(#stock, :v0)` with `:v0` bound to `{"S": "M"}` before testing `#stock.#remaining`. Every parent must be a map, even when its fields are optional. A single attribute named `stock.remaining` uses one placeholder mapped to the entire name. Resolve each placeholder separately without splitting its mapped name on dots.
 
 The condition is false if an attribute of the function has a value outside its type. This holds for a missing attribute without `Option`, for a value of another DynamoDB type, for a number outside the range, and for an unknown name of a constructor. It also holds for an attribute that the function does not use.
 
@@ -221,6 +238,8 @@ A condition has these keys:
 
 An entry of `itemAttributes` and `requestParams` has the `name`, the `leanType` such as `"Option Nat"`, the `ddbType` (`"N"`, `"S"` or `"BOOL"`), and `optional`, which is `true` for an `Option`.
 
+The CLI summary lists `data.metrics` in the same order as `data.branches`. Each condition reports `maxExpressionBytes` (UTF-8), `maxOperators`, and the first zero-based branch index for each maximum in `maxExpressionBytesBranch` and `maxOperatorsBranch`. A null expression contributes zero. `requestNodes` counts all nodes in the emitted `when` and value expressions across branches, counting each value placeholder once per branch.
+
 A branch has these keys:
 
 | Key | Value |
@@ -242,6 +261,24 @@ Check first that each value of the request belongs to the `leanType` of its para
 5. Otherwise evaluate each `expr`, wrap the value in its `ddbType`, and send the expression with both maps. Numbers are strings in `{"N": "2"}`.
 
 Every placeholder of the maps occurs in the expression. You can add your own names and values for an `UpdateExpression`, except for value placeholders of the form `:v0`.
+
+### Query and Scan filters
+
+Select a branch as for a write. If the client denies the request, return no items without reading the table. For an allowed branch with a condition, use the same names and evaluated values with `FilterExpression`. For example, given the boto3 arguments from `client.condition_arguments` for the stock example:
+
+```python
+options = dict(arguments)
+if "ConditionExpression" in options:
+    options["FilterExpression"] = options.pop("ConditionExpression")
+page = dynamodb.scan(TableName="stock", **options)
+
+query = dict(options)
+query["ExpressionAttributeNames"] = {**options.get("ExpressionAttributeNames", {}), "#pk": "pk"}
+query["ExpressionAttributeValues"] = {**options.get("ExpressionAttributeValues", {}), ":pk": {"S": "item-1"}}
+page = dynamodb.query(TableName="stock", KeyConditionExpression="#pk = :pk", **query)
+```
+
+Choose unused placeholders for the key condition. A Query filter cannot reference the partition key or sort key. DynamoDB applies filters after reading a page. Follow `LastEvaluatedKey` even when the page has no matches. A filter does not protect a subsequent write.
 
 ### Expressions on the request
 
@@ -307,7 +344,7 @@ leanfran: Even: Even.isEven: uses a remainder of an item attribute, which a cond
 | `++`, `length` and `utf8ByteSize` on an attribute | `startsWith`, `isEmpty` or a stored numeric attribute |
 | `endsWith`, characters and positions of strings, `toString` of a number | Comparisons and `startsWith` |
 | `Float`, `USize`, `ISize`, `Char`, `BitVec` | `Int`, `Nat` or `String` |
-| Structures, arrays, lists, functions, proofs and type parameters as parameters | One parameter for each attribute |
+| Recursive structures, arrays, lists, functions, proofs and type parameters as parameters | One parameter for each attribute |
 | A result that is not a `Bool` | `decide` for a proposition |
 | Bitwise operations and shifts | `/`, `%` and `*` by powers of 2 on the request |
 | Recursion whose bound depends on a parameter, `partial` functions | A constant bound |
@@ -335,5 +372,5 @@ In a checkout, `nix develop .#dynamodb -c make -C langs/DynamoDB check-samples c
 - A definition has at most 256 cases of the request before the generator merges equal ones, 4096 tests of the item, and 8192 nodes in its request expressions.
 - DynamoDB's `size` function counts UTF-16 code units on a string, so neither `String.length` nor `String.utf8ByteSize` on an item attribute has a translation. Both operations work on request parameters.
 - The generator unrolls recursion up to 1024 nested calls and caps exponents at 1024.
-- Attributes are at the top level of the item. A path into a map or a list has no translation.
-- The output has conditions only. It has no key conditions, filters, updates or transactions.
+- Map paths allow up to 32 dereferences. Use concrete structures without type parameters and with at least one field. Only scalar fields can be optional. List indexing is unsupported.
+- The same condition can serve as a write condition or a read filter. Supply key conditions, updates and transactions in the client.

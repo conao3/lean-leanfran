@@ -13,6 +13,9 @@ def signedWord (a : ISize) : Bool := a < 1
 def letter (a : Char) : Bool := a == 'a'
 def list (a : List Nat) : Bool := a.isEmpty
 def optionOption (a : Option (Option Nat)) : Bool := a.isSome
+structure Tree where
+  children : List Tree
+def recursiveMap (a : Tree) : Bool := a.children.isEmpty
 def structured (a : Nat × Nat) : Bool := a.1 == 0
 def bits (a : BitVec 8) : Bool := a == 0
 def closure (a : Nat) (f : Nat → Bool) : Bool := f a

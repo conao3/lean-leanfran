@@ -90,6 +90,7 @@ end CmpOp
 
 /-- An attribute of the stored item. -/
 structure Path where
+  segments : Array String
   idx : Nat
   deriving BEq, Hashable, Inhabited, Repr
 
@@ -246,9 +247,12 @@ private partial def conditional? (node : NodeId) : Build (Option (NodeId × Node
         return some (c, ← Build.rebuild op (args.set! i t).toList, ← Build.rebuild op (args.set! i e).toList)
     return none
 
-private def attribute? (node : NodeId) : Build (Option Path) := do
-  match ← Build.op node with
-  | .param idx _ true => return some {idx}
+private def pathOf (idx : Nat) : LowerM Path := do
+  return {idx, segments := (← param idx).segments}
+
+private def attribute? (node : NodeId) : LowerM (Option Path) := do
+  match ← build (Build.op node) with
+  | .param idx _ true => return some (← pathOf idx)
   | _ => return none
 
 private def description (op : Op) : String :=
@@ -274,7 +278,7 @@ mutual
       return ← ofNode (← if holds then pure node else build (Build.not node))
     let pair (conjunction : Bool) (a b : Cond) := if conjunction then all #[a, b] else any #[a, b]
     match ← build (Build.op node) with
-    | .param idx .. => ofAtom (.cmp .eq {idx} (.value (← build (Build.constBool holds)) true))
+    | .param idx .. => ofAtom (.cmp .eq (← pathOf idx) (.value (← build (Build.constBool holds)) true))
     | .present idx _ => ofAtom (if holds then .typed idx else .absent idx)
     | .not a => lower a !holds
     | .and a b => do pair holds (← lower a holds) (← lower b holds)
@@ -296,7 +300,7 @@ mutual
 
   partial def booleans (a b : NodeId) (holds : Bool) : LowerM Cond := do
     let equality := if holds then CmpOp.eq else .ne
-    match ← build (attribute? a), ← build (attribute? b) with
+    match ← attribute? a, ← attribute? b with
     | some x, some y => ofAtom (.cmp equality x (.path y))
     | some x, none =>
       if ← build (Build.isItem b) then general
@@ -313,9 +317,9 @@ mutual
     let itemB ← build (Build.isItem b)
     if !itemA && !itemB then return ← ofNode (← build (op.node .int a b))
     if !itemA then return ← numbers op.flip b a
-    if let some path ← build (attribute? a) then
+    if let some path ← attribute? a then
       if !itemB then return ← number op path b
-      if let some other ← build (attribute? b) then return ← ofAtom (.cmp op path (.path other))
+      if let some other ← attribute? b then return ← ofAtom (.cmp op path (.path other))
     let isRequest (node : NodeId) : LowerM Bool := return !(← build (Build.isItem node))
     let operation ← build (Build.op a)
     match operation with
@@ -332,7 +336,7 @@ mutual
     | .intMin x y => return ← extreme op x y b (op matches .gt | .ge) .ge
     | _ => pure ()
     if let some (c, t, e) ← build (conditional? a) then return ← choose c (numbers op t b) (numbers op e b)
-    if (← build (attribute? a)).isNone then noTranslation a
+    if (← attribute? a).isNone then noTranslation a
     -- `a` is an attribute and `b` a computation on another one, whose conditionals and extremes can still go away.
     match ← build (Build.op b) with
     | .intMax .. | .intMin .. | .neg _ => numbers op.flip b a
@@ -377,9 +381,9 @@ mutual
     if !itemA then return ← texts op.flip b a
     if let some (c, t, e) ← build (conditional? a) then return ← choose c (texts op t b) (texts op e b)
     if let some (c, t, e) ← build (conditional? b) then return ← choose c (texts op a t) (texts op a e)
-    let some path ← build (attribute? a) | noTranslation a
+    let some path ← attribute? a | noTranslation a
     if itemB then
-      let some other ← build (attribute? b) | noTranslation b
+      let some other ← attribute? b | noTranslation b
       return ← ofAtom (.cmp op path (.path other))
     if let (.enumeration _ names, some (.str s)) := ((← param path.idx).scalar, ← build (Build.const? b)) then
       return ← ofAtom (.oneOf path.idx (names.filter fun name => (name == s) == (op == .eq)))
@@ -391,7 +395,7 @@ mutual
     if let some (c, t, e) ← build (conditional? b) then
       return ← choose c (startsWithSide a t holds) (startsWithSide a e holds)
     if ← build (Build.isItem b) then throw "uses `startsWith` with an item attribute as the prefix"
-    let some path ← build (attribute? a) | noTranslation a
+    let some path ← attribute? a | noTranslation a
     ofAtom (.startsWith path.idx b holds)
 
   partial def startsWithSide (a b : NodeId) (holds : Bool) : LowerM Cond := do

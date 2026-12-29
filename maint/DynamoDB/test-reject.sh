@@ -24,6 +24,7 @@ rejected signedWord a 'its width depends on the platform'
 rejected letter a 'use `String`'
 rejected list a 'its length is dynamic'
 rejected optionOption a 'may be in an `Option`'
+rejected recursiveMap a 'is not a parameter type'
 rejected structured a 'is not a parameter type'
 rejected bits a 'is not a parameter type'
 rejected closure a 'functions have no attribute value'
@@ -106,6 +107,17 @@ LEAN_PATH="$tmp/twins:$LEAN_PATH"
 for definition in twin callsTwin unusedTwin safeTwin; do
     reject Twins "$definition" a 'uses a hand-written _unsafe_rec definition'
 done
+
+# A document path can descend at most 32 levels.
+{
+    echo 'structure Layer0 where value : Nat'
+    for depth in {1..32}; do
+        echo "structure Layer$depth where child : Layer$((depth - 1))"
+    done
+    echo 'def tooDeep (a : Layer32) : Bool := true'
+} > "$tmp/twins/Depth.lean"
+"$LEAN_SYSROOT/bin/lean" -R "$tmp/twins" -o "$tmp/twins/Depth.olean" "$tmp/twins/Depth.lean"
+reject Depth tooDeep a 'more than 32 dereferences'
 
 # One batch has a job for each definition. An existing file keeps its contents, and no job creates one.
 python3 - "$CLI" "$tmp" <<'PY'

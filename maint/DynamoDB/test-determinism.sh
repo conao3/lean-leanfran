@@ -34,6 +34,36 @@ JSON
     )
 done
 diff -r "$tmp/1" "$tmp/2"
+python3 - "$tmp/1" <<'PYTHON'
+import json
+import re
+import sys
+from pathlib import Path
+
+def nodes(value):
+    if isinstance(value, dict):
+        return bool(value.keys() & {"op", "const", "param"}) + sum(map(nodes, value.values()))
+    if isinstance(value, list):
+        return sum(map(nodes, value))
+    return 0
+
+root = Path(sys.argv[1])
+data = json.loads((root / "cli.summary").read_text())[0]["data"]
+conditions = json.loads((root / "cli.json").read_text())["conditions"]
+for condition, count, metrics in zip(conditions, data["branches"], data["metrics"], strict=True):
+    branches = condition["branches"]
+    assert count == len(branches)
+    texts = [b["conditionExpression"] or "" for b in branches]
+    sizes = [len(t.encode()) for t in texts]
+    operators = [len(re.findall(r"attribute_\w+|AND|OR|NOT|IN|<>|<=|>=|[<>=]", t)) for t in texts]
+    assert metrics == {
+        "maxExpressionBytes": max(sizes),
+        "maxExpressionBytesBranch": sizes.index(max(sizes)),
+        "maxOperators": max(operators),
+        "maxOperatorsBranch": operators.index(max(operators)),
+        "requestNodes": nodes(branches),
+    }, (condition["name"], metrics)
+PYTHON
 
 # The tables of leanfran.toml give the same files, and `attrs` of a module replaces that of its table.
 project="$tmp/project"
