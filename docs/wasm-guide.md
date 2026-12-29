@@ -98,7 +98,7 @@ signature, or call `engine.run()` for a constant. Calls are synchronous.
 
 | Lean parameter or result | JavaScript / TypeScript | Contract |
 | --- | --- | --- |
-| `Unit`, `IO Unit` (results only) | `void` | Returns `undefined` synchronously. IO errors throw. |
+| `Unit`, `IO Unit` (results only) | `void` | Returns `undefined` synchronously; IO errors throw |
 | `Bool` | `boolean` | Only `true` and `false` |
 | `String`, `Char` | `string` | Well-formed Unicode, exactly one scalar for `Char` |
 | `Nat`, `Int` | `bigint` | Arbitrary precision within available memory, nonnegative for `Nat` |

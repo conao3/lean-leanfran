@@ -315,8 +315,8 @@ A function needs `refines` or `ensures`. The translator reads the source with `s
 - `&`, `|`, `^`, `~`, and `<<` and `>>` by a literal or an `@intCast`;
 - comparisons, `and`, `or`, `!`, `@as`, `@intCast` and `@truncate`;
 - `const` and `var`, assignments, `if`, `return`, `@panic` and `unreachable`;
-- `switch` on an integer as an expression or statement, with integer literals, grouped cases, inclusive ranges and a required `else`. A boolean switch can cover both `true` and `false` without an `else`. Only the selected arm runs.
-- `?T` for the scalar types above maps to Lean `Option`. A payload becomes `some` and `null` becomes `none`. In `x orelse y` only a null value evaluates `y`. Unwrapping a null value with `.?` traps.
+- `switch` on an integer as an expression or statement, with integer literals, grouped cases, inclusive ranges and a required `else`. A boolean switch can cover both `true` and `false` without an `else`. Only the selected arm runs;
+- `?T` for the scalar types above maps to Lean `Option`. A payload becomes `some` and `null` becomes `none`. In `x orelse y`, only a null value evaluates `y`. Unwrapping a null value with `.?` traps;
 - `while` with a step, `break` and `continue`, without labels. A loop that runs 2^64 times counts as a trap;
 - calls of functions of the same file that are not recursive.
 

@@ -42,7 +42,7 @@ The suite audits pure model and synthesis functions across eighteen targets. Syn
 
 Across 512 mutants, the assays report zero holes, zero untested mutants, and zero timeouts. Equivalent mutants agree on all compared inputs, and stillborn mutants fail to elaborate or run.
 
-Python and Ruby division round down, while Java and PHP division truncate toward zero. The assays check the quotient and remainder for nonzero divisors and the error for zero. PHP also checks the overflow case when dividing the minimum signed 64-bit integer by `-1`. Go uses `UInt32` for its generic division and remainder operations. C and C++ check signed byte conversions at both limits and just outside them, and reject negative shift counts and counts at least as large as the operand width.
+Division in Python and Ruby rounds down, while division in Java and PHP truncates toward zero. The assays check the quotient and remainder for nonzero divisors and the error for zero. PHP also checks the overflow case when dividing the minimum signed 64-bit integer by `-1`. Go uses `UInt32` for its generic division and remainder operations. C and C++ check signed byte conversions at both limits and just outside them, and reject negative shift counts and counts at least as large as the operand width.
 
 Kotlin uses an audit-local `Int32` sampler for signed division and remainder. Elixir covers both truncating and floor division with their corresponding remainders.
 

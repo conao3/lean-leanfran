@@ -120,7 +120,7 @@ Import `leanfran::LeanJson` to use `x.to_json()`, `T::from_json(text)` and
 A subtype encodes its value. Nullary constructors encode as strings. Other constructors
 use a single key, for example `{"circle":{"radius":3}}`. An unnamed payload is a
 single value or an array of arguments. Decoding calls the checked constructors.
-The codec uses only the standard library and preserves arbitrary precision integers.
+The codec uses only the standard library and preserves arbitrary-precision integers.
 It rejects duplicate keys, malformed Unicode escapes, nesting beyond 128 containers
 and numbers over 4096 digits. Use `try_to_json()` for a recoverable error when
 encoding nonfinite floats or values outside those limits.

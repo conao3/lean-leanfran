@@ -304,9 +304,9 @@ Passing 10⁴ structures to a Lean function takes 0.024 s (zod's
 ## Commands
 
 The MCP tools `leanfran_config_check` and `leanfran_generate` accept an optional
-project directory (`dir`) and return the compiler's JSON summary. For compilers
-supporting `generate --check` and `--only`, set `check` to `true` to check
-freshness or pass a selector string as `only` to limit generation.
+project directory (`dir`) and return the compiler's JSON summary. Set `check`
+to `true` to check freshness, or pass a selector string as `only` to limit
+generation.
 
 Set `LEANFRAN_CLI` to select the compiler executable used by host tools (default: `leanfran` on
 `PATH`). Set `LAKE` to select the Lake executable used by the compiler (default: `lake` on `PATH`).

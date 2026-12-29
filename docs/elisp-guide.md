@@ -34,7 +34,7 @@ A Lean docstring becomes the documentation string of the public `defun`. Use
 | Lean | Elisp |
 | --- | --- |
 | `Nat`, `Int` | Native integers of arbitrary precision. A negative `Nat` argument signals an error. |
-| `UInt8`, `UInt16`, `UInt32`, `UInt64`, `USize` | Integer from zero through `2^width - 1`. |
+| `UInt8`, `UInt16`, `UInt32`, `UInt64`, `USize` | Integer from 0 through `2^width - 1`. |
 | `Int8`, `Int16`, `Int32`, `Int64`, `ISize` | Integer from `-2^(width - 1)` through `2^(width - 1) - 1`. |
 | `Fin n` | Integer in `[0, n)` for a concrete bound. |
 | `Char` | Unicode scalar value, excluding surrogates. For example, `?λ` is 955. |

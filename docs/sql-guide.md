@@ -192,7 +192,7 @@ A parameter or a result has one of these types:
 | `Option` of one of these | The same type, with `NULL` for `none` | The same type, with `NULL` for `none` | As above, and `NULL` |
 
 An enumeration is an inductive type with no parameters or indices and 1 to 100
-constructors without fields. `Unit` and `PUnit` remain unsupported. Names
+constructors without fields. `Unit` and `PUnit` are unsupported. Names
 must contain no U+0000. For example,
 `Color.red` maps to `'red'`. An `IN` guard uses `pg_catalog."C"` or `BINARY` to
 reject unknown names even under a case-insensitive column collation.

@@ -194,7 +194,7 @@ instance, `module generate` lists the definition in `skipped`. Naming it in
 
 Function arguments and nested options have no public representation. The
 generator skips them and rejects explicit roots. A character must be one
-Unicode scalar. Lists and arrays accept sequential values and a product
+Unicode scalar. Lists and arrays accept sequential values, and a product
 requires exactly two items.
 
 `ByteArray` accepts a JVM `byte[]`, a JavaScript `Uint8Array` on CLJS, or
@@ -261,7 +261,6 @@ without loading Clantic. It also accepts the descriptors in
 gives `[:nullable [:vector :int]]`. Use JSON values for byte arrays and
 characters. Recursive schemas are rejected. The generated function checks
 Lean predicates that have no data representation.
-
 
 `leanfran.types` derives from a Lean type, written as in signatures:
 
@@ -382,7 +381,7 @@ table keys and the names and files of the namespaces.
 A table or module can specify `bind = { "Shared" = "app.shared" }`.
 The generated namespace requires `app.shared` for named types in `Shared`.
 That namespace must register the corresponding descriptors. More specific
-Lean namespaces take precedence. The command line equivalent is
+Lean namespaces take precedence. The command-line equivalent is
 `--type-module Shared=app.shared`.
 
 ### Exit codes
