@@ -55,6 +55,11 @@ public static class ModelTester
     {
         int runs = Setting("LEANFRAN_RUNS", 200, 1);
         ulong seed = Setting("LEANFRAN_SEED", 1UL, 0UL);
+        if (refines is null && ensures.Length == 0)
+        {
+            Console.Error.WriteLine($"{id} [model]: expected refines or ensures");
+            return false;
+        }
         ModelRandom random = new(seed);
         Failure? Evaluate(object?[] values) => Test(values, host, requires, refines, ensures);
         int run = 0;
@@ -71,7 +76,7 @@ public static class ModelTester
                 Console.Error.WriteLine($"  {failure.Detail}");
                 return false;
             }
-            else if (++discarded >= 100L * runs)
+            else if (++discarded > 100L * runs)
             {
                 Console.Error.WriteLine($"{id} [requires]: too many discarded inputs (seed {seed}, run {run})");
                 return false;
@@ -125,7 +130,7 @@ public static class ModelTester
             try { result = host(arguments); }
             catch (Exception e) { failed = "failed: " + Reason(e); }
             string got = failed ?? ModelValue.Text(result);
-            if (expected is not null && expected != got) return new(label, "mismatch", $"expected: {expected}, got: {got}");
+            if (expected is not null && (failed is not null || expected != got)) return new(label, "mismatch", $"expected: {expected}, got: {got}");
             foreach (ModelEnsure ensure in ensures)
             {
                 label = ensure.Label;

@@ -306,7 +306,7 @@ The replacement follows the proof:
 
 ### Random tests
 
-`use Leanfran.Verify` also defines `check_models/1` in the module. Call it, or `Leanfran.Testing.check_models/2`, from an ExUnit test. `Leanfran.Testing.check_all(:my_app)` tests all modules of an application.
+`use Leanfran.Verify` also defines `check_models/1` in the module. Call it, or `Leanfran.Testing.check_models/2`, from an ExUnit test. `Leanfran.Testing.check_all(:my_app)` tests all modules of an application. Both checks return `false` if they find no models.
 
 ```elixir
 defmodule MyApp.PricingTest do
@@ -322,7 +322,7 @@ end
 LEANFRAN_RUNS=500 LEANFRAN_SEED=1 mix test
 ```
 
-Without the options `:runs` and `:seed` or these variables, each function gets 200 accepted inputs with seed 1. The inputs include boundary values. An input that fails the precondition is discarded, and the test fails after 100 discarded inputs for each requested run. The result is compared with the original Lean body, even after a replacement, and then the postconditions are checked in order. A counterexample is made smaller without changing its label and reason. Changing `x < lo -> lo` to `x < lo -> hi` above prints:
+Without the options `:runs` and `:seed` or these variables, each function gets 200 accepted inputs with seed 1. The inputs include boundary values. An input that fails the precondition is discarded, and the test fails when the number of discarded inputs exceeds 100 times the requested run count. The result is compared with the original Lean body, even after a replacement, and then the postconditions are checked in order. A counterexample is made smaller without changing its label and reason. Changing `x < lo -> lo` to `x < lo -> hi` above prints:
 
 ```text
 MyApp.Pricing.clamp [refines]: mismatch (seed 1, run 0)

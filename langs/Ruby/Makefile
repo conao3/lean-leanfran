@@ -30,6 +30,7 @@ check-samples: build
 	$(MAKE) -C samples test
 
 check-verify: build
+	ruby -Ilib test/model_tester.rb
 	$(MAINT)/test-model.sh
 	$(MAINT)/test-contracts.sh
 	../../maint/run-parallel.sh \

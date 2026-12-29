@@ -25,6 +25,13 @@ final class PropertiesTest extends TestCase
         self::assertSame(3, App\increment(2));
     }
 
+    public function testClassWithoutModelsFails(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('no declared model methods');
+        Verify::checkClass(stdClass::class);
+    }
+
     public function testOffByOneReportsTheCounterexample(): void
     {
         try {

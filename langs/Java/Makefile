@@ -40,6 +40,7 @@ TEST_SCRIPTS = "$(MAINT)/test-diff.sh && $(MAINT)/test-determinism.sh && $(MAINT
     "$(MAINT)/test-limits.sh"
 GENERATE_SCRIPTS = "../../maint/test-generate.sh $(CLI) java"
 VERIFY_SCRIPTS = $(CSIMP) \
+    "LEANFRAN_RUNS=2 java -cp $(JAR) src/test/java/ModelTesterCheck.java" \
     "$(MAINT)/test-model.sh" \
     "$(MAINT)/test-contracts.sh" \
     "../../maint/test-isolation.sh $(CLI) java" \

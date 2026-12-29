@@ -41,7 +41,13 @@ check-samples: build
 block-library: cli
 	$(MAINT)/build-block-library.sh
 
-check-verify: build block-library
+.PHONY: check-model-tester
+check-model-tester: block-library
+	swiftc -swift-version 6 -warnings-as-errors -I test-out/block -L test-out/block -lLeanfran \
+	    Sources/LeanfranTesting/Testing.swift Tests/ModelTesterTests.swift -o test-out/model-tester
+	LEANFRAN_RUNS=2 test-out/model-tester
+
+check-verify: build block-library check-model-tester
 	$(MAINT)/../run-parallel.sh \
 	    "$(MAINT)/test-model.sh" \
 	    "$(MAINT)/test-contracts.sh" \
@@ -68,7 +74,7 @@ check-fast: build format-check externs-check oracle
 	$(MAINT)/test-diff.sh
 
 # The untimed checks run at the same time after the compiler, the oracle and the block library are ready.
-check-parallel: build oracle block-library
+check-parallel: build oracle block-library check-model-tester
 	$(MAINT)/../run-parallel.sh \
 	    "$(MAINT)/test-diff.sh && $(MAINT)/test-determinism.sh && $(MAINT)/test-boundaries.sh && $(MAINT)/test-limits.sh && $(MAINT)/../test-generate.sh $(CLI) swift" \
 	    "$(MAINT)/test-model.sh" \

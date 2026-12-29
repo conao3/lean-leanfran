@@ -278,9 +278,12 @@ final class ModelTester {
   /// Runs every one of [tests], also after a failure. The result is whether all of them passed.
   bool all(Iterable<bool Function(ModelTester tester)> tests) {
     var passed = true;
+    var found = false;
     for (final test in tests) {
+      found = true;
       if (!test(this)) passed = false;
     }
+    if (!found) return reject('project', 'no model tests found');
     return passed;
   }
 
@@ -302,6 +305,9 @@ final class ModelTester {
     Object? Function(List<Object?> values)? refines,
     List<ModelEnsure> ensures = const [],
   }) {
+    if (refines == null && ensures.isEmpty) {
+      return reject(id, 'expected refines or ensures');
+    }
     final random = ModelRandom(_seed.toSigned(64).toInt());
     _Failure? evaluate(List<Object?> values) =>
         _test(values, host, requires, refines, ensures);
@@ -329,7 +335,7 @@ final class ModelTester {
         _output('  input: $input');
         _output('  ${last.detail}');
         return false;
-      } else if (++discarded >= 100 * _runs) {
+      } else if (++discarded > 100 * _runs) {
         _output(
           '$id [requires]: too many discarded inputs (seed $_seed, run $run)',
         );

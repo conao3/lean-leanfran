@@ -11,6 +11,11 @@ module Leanfran
 
       def check?(owner, name)
         models = owner.instance_variable_get(:@leanfran_models)
+        if !models || models.empty?
+          warn "#{owner.name} has no models"
+          return false
+        end
+
         models = { name => models.fetch(name) } if name
         models.map do |key, contract|
           @id = "#{owner.name}.#{key}"
@@ -64,8 +69,15 @@ module Leanfran
         RT.call_public(target, params, result, false, nil, args.dup)
       end
 
+      def predicate(name, args)
+        value = lean(name, args)
+        raise TypeError, "#{name} must return Bool" unless value.equal?(true) || value.equal?(false)
+
+        value
+      end
+
       def evaluate(args)
-        return :reject if @contract[:requires] && !lean(@contract[:requires], args)
+        return :reject if @contract[:requires] && !predicate(@contract[:requires], args)
 
         label = :refines
         spec = @contract[:refines]
@@ -85,7 +97,7 @@ module Leanfran
 
         @contract.fetch(:ensures, {}).each do |key, pred|
           label = key
-          return [label, "#{pred} does not hold", "got: #{detail}"] if failed || !lean(pred, args + [got])
+          return [label, "#{pred} does not hold", "got: #{detail}"] if failed || !predicate(pred, args + [got])
         end
         nil
       rescue StandardError => e
@@ -126,10 +138,16 @@ module Leanfran
         _, params, = RT.spec(ref)
         names = @contract.fetch(:params).keys
         run = 0
-        (@runs * 100).times do |i|
-          args = params.take(names.size).map { |_, desc,| sample(desc, i) }
+        discarded = 0
+        while run < @runs
+          args = params.take(names.size).map { |_, desc,| sample(desc, run + discarded) }
           issue = evaluate(args)
-          next if issue == :reject
+          if issue == :reject
+            discarded += 1
+            break if discarded > @runs * 100
+
+            next
+          end
 
           if issue
             args, (label, reason, detail) = shrink(args, issue)
@@ -139,8 +157,9 @@ module Leanfran
             return false
           end
           run += 1
-          return true if run == @runs
         end
+        return true if run == @runs
+
         warn "#{@id} failed: too many rejected inputs (seed #{@seed}, run #{run})"
         false
       end
