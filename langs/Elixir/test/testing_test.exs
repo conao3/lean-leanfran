@@ -262,7 +262,18 @@ defmodule Leanfran.TestingTest do
     end
 
     run(Local, :rejected, runs: 3, specs: %{"id" => & &1, "never" => never})
-    assert Agent.get(calls, & &1) == 300
+    assert Agent.get(calls, & &1) == 301
+
+    Agent.update(calls, fn _ -> 0 end)
+
+    boundary = fn _ ->
+      Agent.get_and_update(calls, fn n -> {n == 0 or n > 200, n + 1} end)
+    end
+
+    assert {true, ""} =
+             run(Local, :rejected, runs: 2, specs: %{"id" => & &1, "never" => boundary})
+
+    assert Agent.get(calls, & &1) == 202
   end
 
   test "a failure keeps its label and its reason while the input becomes smaller" do
@@ -313,6 +324,10 @@ defmodule Leanfran.TestingTest do
     assert output =~ "error: expected 1 arguments, got 3"
   end
 
+  defmodule Empty do
+    use Leanfran.Verify
+  end
+
   defmodule Elsewhere do
     use Leanfran.Verify
     model(:own, params: [x: :uint8], returns: :uint8, refines: "small")
@@ -335,6 +350,10 @@ defmodule Leanfran.TestingTest do
       :ok = :application.load({:application, app, [vsn: ~c"1", modules: modules]})
       on_exit(fn -> :application.unload(app) end)
     end
+
+    load.(:leanfran_test_empty, [Empty])
+    refute Empty.check_models()
+    refute Testing.check_all(:leanfran_test_empty)
 
     load.(:leanfran_test_one, [Elsewhere, Facts, String])
     assert Elsewhere.check_models()

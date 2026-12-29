@@ -179,7 +179,7 @@ Use only trusted projects. The generated `_Lean/LeanfranModelTests.swift` runs h
 LEANFRAN_RUNS=500 LEANFRAN_SEED=1 swift run Example
 ```
 
-`LeanfranModelTests.run()` defaults to 200 accepted inputs per function with seed 1. It tries boundary values, discards inputs that fail the precondition and limits attempts to 100 times the requested count. It compares results with the original Lean body even after replacement, then checks postconditions in order. Shrinking preserves the failing label, reason and initial run number.
+`LeanfranModelTests.run()` defaults to 200 accepted inputs per function with seed 1. It tries boundary values, discards inputs that fail the precondition and fails if more than 100 times the requested count are discarded. It compares results with the original Lean body even after replacement, then checks postconditions in order. Shrinking preserves the failing label, reason and initial run number.
 
 ## Limits
 

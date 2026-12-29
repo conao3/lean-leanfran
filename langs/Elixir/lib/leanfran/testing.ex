@@ -43,7 +43,7 @@ defmodule Leanfran.Testing do
   def check_models(module, opts \\ []) do
     settings = settings(opts)
     results = for contract <- models(module), do: check(module, contract, settings)
-    Enum.all?(results)
+    results != [] and Enum.all?(results)
   end
 
   @doc "Tests the model of one function of a module."
@@ -70,7 +70,7 @@ defmodule Leanfran.Testing do
           contract <- models(module),
           do: check(module, contract, settings)
 
-    Enum.all?(results)
+    results != [] and Enum.all?(results)
   end
 
   defp models(module) do
@@ -264,7 +264,7 @@ defmodule Leanfran.Testing do
       nil ->
         run(test, id, settings, random, run + 1, discarded)
 
-      :discard when discarded + 1 >= @discards * runs ->
+      :discard when discarded + 1 > @discards * runs ->
         IO.puts(:stderr, "#{id} [requires]: too many discarded inputs (seed #{seed}, run #{run})")
         false
 

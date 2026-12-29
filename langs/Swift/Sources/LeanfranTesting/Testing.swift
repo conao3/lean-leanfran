@@ -330,7 +330,7 @@ public enum ModelTester {
       func stage(_ failure: Failure) { writeAll(writer, failure.json + "\n") }
       do {
         if let failure = try test(stage) { stage(failure); _exit(2) }
-        _exit(0)
+        writeAll(writer, "passed\n"); _exit(0)
       } catch {
         writeAll(writer, "Fatal error: \(error)\n"); _exit(1)
       }
@@ -339,8 +339,10 @@ public enum ModelTester {
     let output = String(decoding: readAll(reader), as: UTF8.self)
     _ = close(reader)
     var status: Int32 = 0
-    while waitpid(pid, &status, 0) < 0 && errno == EINTR {}
-    if status == 0 { return nil }
+    while waitpid(pid, &status, 0) < 0 {
+      if errno != EINTR { return Failure("model", "waitpid failed", "error: \(errno)") }
+    }
+    if status == 0 && output.hasSuffix("passed\n") { return nil }
     let lines = output.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
     guard let last = lines.compactMap({ Failure.parse($0) }).last
     else { return Failure("model", "process failed", "error: \(status)") }
@@ -354,8 +356,16 @@ public enum ModelTester {
     spec: (([Any]) throws -> Any)? = nil, ensures: [Postcondition] = [], host: ([Any]) throws -> Any
   ) -> Bool {
     let seed = UInt64(envString("LEANFRAN_SEED") ?? "") ?? 1
-    let runs = Int(envString("LEANFRAN_RUNS") ?? "") ?? 200
-    guard runs > 0, runs < Int.max / 100 else { return false }
+    guard spec != nil || !ensures.isEmpty else {
+      print("\(id) [model]: expected refines or ensures")
+      return false
+    }
+    guard let runs = Int(envString("LEANFRAN_RUNS") ?? "200"), runs > 0,
+      runs <= (Int.max - inputs.count) / 101
+    else {
+      print("\(id) [model]: invalid LEANFRAN_RUNS")
+      return false
+    }
     var generator = Generator(state: seed)
     func evaluate(_ xs: [Any]) -> Failure? {
       isolated { stage in
@@ -369,10 +379,11 @@ public enum ModelTester {
           expected = String(reflecting: try spec(xs))
         }
         let prefix = expected.map { "expected: \($0), got: " } ?? ""
-        stage(
-          Failure(
-            expected == nil ? ensures.first?.label ?? "model" : "refines", "mismatch",
-            prefix + "failed: "))
+        if expected == nil, let first = ensures.first {
+          stage(Failure(first.label, first.name + " does not hold", "got: failed: "))
+        } else {
+          stage(Failure("refines", "mismatch", prefix + "failed: "))
+        }
         let actual = try host(xs)
         if let expected, expected != String(reflecting: actual) {
           return Failure("refines", "mismatch", prefix + String(reflecting: actual))
@@ -387,10 +398,12 @@ public enum ModelTester {
       }
     }
     var run = 0
-    for attempt in 0..<(100 * runs) {
+    var discarded = 0
+    while discarded <= 100 * runs {
+      let attempt = run + discarded
       var xs = inputs.enumerated().map { $0.element.sample(attempt + $0.offset, &generator) }
       guard var failure = evaluate(xs) else { run += 1; if run == runs { return true }; continue }
-      if failure.reason == "discard" { continue }
+      if failure.reason == "discard" { discarded += 1; continue }
       for i in inputs.indices {
         while true {
           var changed = false

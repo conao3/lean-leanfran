@@ -277,7 +277,7 @@ After you edit a method, a helper or a proof, run `sync` to remove a stale repla
 LEANFRAN_RUNS=500 LEANFRAN_SEED=1 dotnet run
 ```
 
-Without the variables, each method gets 200 accepted inputs with seed 1. The inputs include boundary values. An input that fails the precondition is discarded, and the test stops after 100 discarded inputs for each requested run. The result is compared against the original Lean body, even after replacement is enabled, and then the postconditions are checked in order. A counterexample is shrunk without changing its label and reason. Changing `return lo` to `return hi` above prints:
+Without the variables, each method gets 200 accepted inputs with seed 1. The inputs include boundary values. An input that fails the precondition is discarded, and the test fails when the number of discarded inputs exceeds 100 times the requested run count. The result is compared against the original Lean body, even after replacement is enabled, and then the postconditions are checked in order. A counterexample is shrunk without changing its label and reason. Changing `return lo` to `return hi` above prints:
 
 ```text
 Shop.Pricing.Clamp [refines]: mismatch (seed 1, run 0)
