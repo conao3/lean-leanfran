@@ -18,12 +18,23 @@ const formats = {
   Float: "Float64", Float32: "Float32",
 };
 
-function prepare(type, value, where) {
+const memoryLimit = 256 * 1024 * 1024;
+
+function alignedSize(bytes, remaining) {
+  const size = 8 * Math.ceil(bytes / 8);
+  if (size > remaining) throw new RangeError("Lean Wasm input exceeds the memory limit");
+  return size;
+}
+
+function prepare(type, value, where, remaining) {
   // Validate before allocating anything in the instance. Keep the bytes of
   // variable-length values until we know the total size of the call.
   switch (type) {
     case "String":
-      if (typeof value === "string" && value.isWellFormed()) return encoder.encode(value);
+      if (typeof value !== "string") break;
+      // Each UTF-16 code unit requires at least one UTF-8 byte.
+      alignedSize(value.length, remaining);
+      if (value.isWellFormed()) return encoder.encode(value);
       break;
     case "Char":
       if (typeof value === "string" && value.isWellFormed() &&
@@ -50,7 +61,11 @@ function prepare(type, value, where) {
           type === "Int64" && BigInt.asIntN(64, value) !== value) {
         throw new RangeError(where + " is outside " + type);
       }
-      if (type === "Nat" || type === "Int") return encoder.encode(value.toString());
+      if (type === "Nat" || type === "Int") {
+        const decimal = value.toString();
+        alignedSize(decimal.length + 1, remaining);
+        return encoder.encode(decimal);
+      }
       return value;
     default: {
       if (!Number.isInteger(value)) break;
@@ -89,6 +104,7 @@ function cString(heap, ptr) {
 }
 
 function read(heap, pos, type) {
+  if (type === "Unit") return undefined;
   const view = new DataView(heap.buffer);
   if (formats[type]) {
     const value = view["get" + formats[type]](pos, true);
@@ -132,18 +148,18 @@ export default async function createEngine() {
       if (broken) throw new Error("Lean Wasm instance is unusable after a trap");
       if (args.length !== types.length) throw new TypeError(name + " expects " + types.length + " arguments");
       const start = header + (types.length + 1) * slot;
-      let size = start;
+      let size = alignedSize(start, memoryLimit);
       const inputs = args.map((arg, i) => {
         const type = types[i];
-        const value = prepare(type, arg, name + " argument " + (i + 1));
+        const remaining = memoryLimit - size;
+        const value = prepare(type, arg, name + " argument " + (i + 1), remaining);
         const offset = size;
         if (!formats[type]) {
           const terminator = type === "Nat" || type === "Int" ? 1 : 0;
-          size += 8 * Math.ceil((value.byteLength + terminator) / 8);
+          size += alignedSize(value.byteLength + terminator, remaining);
         }
         return { type, value, offset };
       });
-      if (size > 268435456) throw new RangeError("Lean Wasm input exceeds the memory limit");
       const frame = call(wasm._lfw_new, size);
       if (!frame) throw new Error("Could not allocate Lean Wasm call");
       try {

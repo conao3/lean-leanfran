@@ -9,7 +9,7 @@ open Leanfran.Cli
 namespace LeanC.Wasm
 
 -- Wasm bindings have their own format. The native C API is unchanged.
-private def generatorVersion : String := "2"
+private def generatorVersion : String := "3"
 private def version : String := "4.37.1"
 private def wasmPrefix : String := "wasm_export"
 
@@ -25,42 +25,51 @@ private def support : Array (String × String) := #[
 private def stdlibDecl (ws : Lake.Workspace) (env : Environment) (name : Name) : Bool :=
   (env.getModuleIdxFor? name).any fun idx =>
     let mod := env.allImportedModuleNames[idx.toNat]!
-    (ws.findModule? mod).isNone && [`Init, `Std, `Lean].any (·.isPrefixOf mod)
+    (ws.findModule? mod).isNone && [`Init, `Std, `Lean].any (fun name => name.isPrefixOf mod)
 
-private def checkRoot (env : Environment) (root : Name) : Except String Unit := do
-  let some info := env.find? root | throw s!"unknown declaration '{root}'"
-  let .defnInfo info := info | throw s!"'{root}' must be a safe definition"
-  let .safe := info.safety | throw s!"'{root}' must be a safe definition"
+private def wasmType (root : Name) (type : Expr) : MetaM CType := do
+  let .const name _ ← Meta.whnf type | throwError "'{root}' has an unsupported Wasm type: {type}"
+  let some ty := CType.ofName name | throwError "'{root}' has an unsupported Wasm type: {type}"
+  return ty
+
+private def readRoot (root : Name) (index : Nat) : MetaM Export := do
+  let some info := (← getEnv).find? root | throwError "unknown declaration '{root}'"
+  let .defnInfo info := info | throwError "'{root}' must be a safe definition"
+  let .safe := info.safety | throwError "'{root}' must be a safe definition"
+  if root.isInternalDetail || isPrivateName root then throwError "'{root}' is not public"
   let mut type := info.type
-  while let .forallE _ _ body binder := type.consumeMData do
-    unless binder == .default do throw s!"'{root}' requires explicit parameters"
+  let mut args := #[]
+  while let .forallE _ domain body binder := type.consumeMData do
+    unless binder == .default do throwError "'{root}' requires explicit parameters"
+    if body.hasLooseBVars then throwError "'{root}' has a dependent Wasm signature"
+    let arg ← wasmType root domain
+    if arg == .unit then throwError "'{root}' has an unsupported Wasm type: Unit parameter"
+    args := args.push arg
     type := body
+  let io := type.isAppOfArity `IO 1
+  let result ← wasmType root (if io then type.appArg! else type)
+  if io && result != .unit then throwError "'{root}' must return a pure Wasm value or IO Unit"
+  return {
+    name := root, symbol := s!"{wasmPrefix}_entry_{index}", args, result, io,
+    argTypes := args.map CType.leanName, resultType := result.leanName }
 
-private def checkSignature (entry : Export) : Except String Unit := do
-  if entry.io || entry.exception.isSome then
-    throw s!"'{entry.name}' must return a pure Wasm value"
-  for ty in entry.args.push entry.result do
-    match ty with
-    | .named _ | .unit => throw s!"'{entry.name}' has an unsupported Wasm type: {ty.leanName}"
-    | _ => pure ()
-
-/-- Both the dispatch table and the JS names use the order of --roots.
-    Private ABI names also allow functions with the same last component. -/
 private def select (ws : Lake.Workspace) (env : Environment) (mod : Name)
     (roots : Array Name) (checks : Checks) : ExceptT String IO (Array Export) := do
-  let mut renames : Renames := {}
-  for root in roots, i in [:roots.size] do
-    if let .error e := checkRoot env root then throw e
-    renames := renames.insert root s!"entry_{i}"
-  let (exports, _, _) ← selectExports env mod wasmPrefix roots checks renames {}
-  for entry in exports do
-    if let .error e := checkSignature entry then throw e
+  if let some chain := leanImportChain env mod then
+    unless checks.allowLeanImport do
+      throw s!"Lean compiler import: {" -> ".intercalate (chain.map Name.toString)} (use --allow-lean-import to allow)"
+  let read : MetaM (Except String (Array Export)) := do
+    try
+      return .ok (← roots.mapIdxM fun i root => readRoot root i)
+    catch error =>
+      return .error (← error.toMessageData.toString)
+  let entries ← ExceptT.lift <| read.run'.toIO' {fileName := "<Wasm exports>", fileMap := default} {env}
+  let exports ← match entries with
+    | .ok exports => pure exports
+    | .error message => throw message
   checkSorry env checks roots (suggestFlag := false)
   if let .error e := foreignCalls env roots (stdlibDecl ws env) then throw e
-  let byName := Std.HashMap.ofList (exports.toList.map fun e => (e.name, e))
-  roots.mapM fun name => do
-    let some entry := byName[name]? | throw s!"missing C export for '{name}'"
-    return entry
+  return exports
 
 /-- Pass the same validated C values as a native client of the generated API.
     Each call owns one result slot followed by its input slots. -/
@@ -72,7 +81,8 @@ private def emitDispatch (exports : Array Export) : String := Id.run do
       let addr := if ty.byPointer then "&" else ""
       s!"{addr}v[{j+1}].v{ty.leanName}"
     let out := s!"&v[0].v{entry.result.leanName}"
-    let params := String.intercalate ", " (args ++ [out, "err"])
+    let outputs := if entry.result == .unit then ["err"] else [out, "err"]
+    let params := String.intercalate ", " (args ++ outputs)
     calls := calls ++ s!"case {i}: return {entry.symbol}({params});\n"
     if entry.result.ownsMemory then
       drops := drops ++ s!"case {i}: {entry.result.free out}break;\n"
@@ -105,10 +115,6 @@ private unsafe def build (moduleName : String) (roots : Array Name) (out : FileP
     throw s!"Wasm requires Lean {version}; this compiler uses {Lean.versionString}"
   let out : FilePath := ⟨trimTrailingSlash out.toString⟩
   if out.toString.isEmpty then throw "output directory is empty"
-  match ← out.symlinkMetadata.toBaseIO with
-  | .ok _ => throw s!"output directory already exists: {out}"
-  | .error (.noFileOrDirectory ..) => pure ()
-  | .error error => throw s!"cannot inspect output directory '{out}': {error}"
   let ws ← loadWorkspace (← IO.currentDir)
   let target := {moduleName, cPrefix := wasmPrefix : Target}
   let mod ← findModule ws target
@@ -152,13 +158,13 @@ private def parseRoots (values : Array String) : Except String (Array Name) := d
 
 private unsafe def buildCommand : Leanfran.Cli.Command := {
   name := "build"
-  summary := "Build a Wasm module from pure Lean definitions with scalar, string or typed array signatures."
+  summary := "Build a Wasm module from Lean definitions with scalar, string or typed array signatures."
   options := #[
     {name := "--module-name", required := true, metavar := "<module>", description := "Lake module to build."},
     {name := "--roots", arity := .many, required := true, metavar := "<name>",
-      description := "Public, pure Lean definitions with scalar or typed array signatures. The first is engine.run."},
-    {name := "--output-dir", required := true, metavar := "<dir>", description := "New directory for engine.mjs and Wasm."},
-    {name := "--allow-lean-import", arity := .flag, description := "Allow importing Lean; only pure code can run."}]
+      description := "Public Lean definitions with supported Wasm signatures. The first is engine.run."},
+    {name := "--output-dir", required := true, metavar := "<dir>", description := "New or generated Wasm output directory."},
+    {name := "--allow-lean-import", arity := .flag, description := "Allow importing Lean; runtime restrictions still apply."}]
   run := fun parsed => do
     let moduleName := parsed.getD "--module-name" ""
     unless validModule moduleName do

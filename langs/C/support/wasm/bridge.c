@@ -15,6 +15,7 @@ extern void lfw_start_values(void);
 
 extern lf_status lf_set_error(lf_error *, lf_status, const char *);
 extern lf_status lf_copy_string(b_lean_obj_arg, lf_str *, lf_error *);
+extern lf_status lf_copy_io_error(b_lean_obj_arg, lf_error *);
 extern bool lf_valid_utf8(const char *, size_t);
 
 static atomic_bool initialized;
