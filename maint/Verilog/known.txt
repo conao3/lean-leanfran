@@ -14,3 +14,4 @@ aluU8 1 8 9 f9 8 0 9 9 1 1 fe ff 1 1 1 0
 aluI8 1 ff 0 2 ff 1 ff fe 80 0 fe ff ff 0 0 0
 vector8 1 8 9 f9 8 ff fe 1 0 0 0 1 1 1 1
 vector8 80 8 88 78 0 80 7f 81 0 0 ff 0 0 1 1
+lanes 1 2 3 3 7 3 3 4 6 2

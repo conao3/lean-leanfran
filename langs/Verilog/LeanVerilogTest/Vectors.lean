@@ -378,4 +378,12 @@ def nestedSums (x : Except (Option UInt8) (UInt8 ⊕ Bool)) : UInt8 :=
   | .ok (.inl a) => a + 1
   | .ok (.inr b) => if b then 2 else 3
 
+def lanes (xs : Vector (BitVec 3) 3) (i : Fin 3) (x : Fin 5) :
+    Vector (BitVec 3) 3 × BitVec 3 × Fin 5 :=
+  let ys := xs.set i.val (BitVec.ofNat 3 x.val) i.isLt
+  let zs := ys.map fun y => y + xs.get i
+  (zs, zs.foldl (fun a b => a - b) 0, x)
+
+def finBounds (_ : Fin 1) (x : Fin (2 ^ 64)) : Fin (2 ^ 64) := x
+
 end Vectors

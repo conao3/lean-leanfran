@@ -189,7 +189,13 @@ leanfran --lang verilog module generate --module-name <Name> [--roots <Name> ...
   different namespace prefix.
 - Without `--output-file`, the Verilog is written to standard output. With it,
   standard output receives a JSON summary listing the name, direction, and
-  width of every port.
+  width of every port. Each module also has a `stats` object. `nodes` counts
+  distinct netlist nodes reachable from the outputs and next state, including
+  constants and inputs. `maxWidth` is the largest width of these nodes in
+  bits, or zero for an empty netlist. `stateBits` counts internal state bits,
+  excluding registered outputs and `valid_out`. `dividers` counts surviving
+  signed and unsigned division and remainder nodes. `maxDividerWidth` is
+  their widest operand width in bits, or zero when there are none.
 - `--help` prints the remaining options.
 
 The exit code is 0 on success, 252 for invalid options, 254 for a definition
@@ -207,6 +213,8 @@ result is `out`.
 | `Bool` | 1 bit |
 | `UInt8` to `UInt64`, `Int8` to `Int64` | 8 to 64 bits, in two's complement for signed numbers |
 | `BitVec n` | `n` bits, for a constant `n` of at most 64 |
+| `Fin n` | Minimum bits for 0 through `n - 1`, with constant `1 ≤ n ≤ 2^64` |
+| `Vector α n` | Ports of each element under `_0`, `_1`, ... in index order, for constant `n` |
 | Enumeration | Constructor index in the minimum number of bits |
 | Structure, product | Ports for each field suffixed with its name (`_fst` and `_snd` for a product) |
 | `Option α` | `_valid`, plus the ports of `α` under `_payload` |
@@ -217,6 +225,12 @@ A parameter `p : Point` with the fields `x` and `y` becomes `p_x` and `p_y`,
 and nested fields extend the names in the same way. A field without a name has
 its number in the constructor. The ports are plain vectors, without the
 `signed` keyword.
+
+A `Fin 1` or an empty vector needs no ports. Every binary input pattern
+for `Fin n` denotes its value modulo `n`. For example, `Fin 5` uses three
+bits and maps 5, 6 and 7 to 0, 1 and 2. One comparison and subtraction
+suffice. The same layouts apply to internal state registers. For example,
+a state of type `Vector (Fin 5) 3` uses three 3-bit registers.
 
 An input that holds a constructor number must be the number of an existing
 constructor. In an output, the fields of all other constructors are 0. The
@@ -234,6 +248,10 @@ circuit of fixed-width operations:
   8 or more gives 0, or copies of the sign bit for `sshiftRight`.
 - `if`, `match`, `let`, structure updates and `do` blocks in `Id` become
   multiplexers and wires.
+- `Vector.ofFn`, `Vector.map` and `Vector.foldl` unroll over the elements.
+  `Vector.get` and `Vector.set` accept variable indices. For example, given
+  `xs : Vector UInt8 3` and `i : Fin 3`, use `xs.get i` to read and
+  `xs.set i.val 42 i.isLt` to update.
 - Helper functions are inlined. A helper on `BitVec n` is specialized to the
   width of each call.
 - `for` loops, folds and recursion are unrolled when constants bound them.
@@ -257,12 +275,13 @@ leanfran: Scale: Scale.double: `Nat` has arbitrary precision; use a fixed-width 
 | Definition | Limit or reason |
 | --- | --- |
 | `Nat`, `Int`, `USize` or `ISize` port, or `BitVec n` with a variable `n` | No fixed width |
-| Array, list, vector, string or recursive type as a port | No fixed layout |
+| Array, list, string or recursive type as a port | No fixed layout |
 | Function, polymorphic or floating-point port, `IO`, `extern`, `panic!` | No hardware translation |
 | Structure with a proof field | The ports cannot enforce the proof |
 | `sorry`, also in a proof that the definition uses | The result is not defined |
 | Port or intermediate value that is not constant | At most 64 bits |
 | Recursion or loop | At most 1024 nested calls or iterations, bounded by constants |
+| Module ports or expanded vector elements | At most 200,000 |
 | One definition | At most 200,000 netlist nodes and 1,000,000 evaluation steps |
 | Variable divisor of more than 16 bits | A combinational divider is slow and large. `--allow-comb-div` accepts it |
 

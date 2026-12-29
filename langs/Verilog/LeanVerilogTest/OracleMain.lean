@@ -59,8 +59,21 @@ instance : Result Slices where
 instance : Result Report where
   ports x := Wire.ports (x.mean, x.total, x.count, x.peak)
 
+instance : Result (Vector (BitVec 3) 3) where
+  ports xs := xs.toArray.map BitVec.toNat
+
+instance : Result (Fin 5) where
+  ports x := #[x.val]
+
+private def bankCycle (s : Vector (Fin 5) 3) (raw : BitVec 2 × BitVec 3) :=
+  bank s (Fin.ofNat 3 raw.1.toNat, Fin.ofNat 5 raw.2.toNat)
+
 def main (args : List String) : IO Unit := do
   let count := (args.head?.bind String.toNat?).getD 1000
+  test (max 1000 count) "lanes" fun ((a, b, c, i, x) : BitVec 3 × BitVec 3 × BitVec 3 × BitVec 2 × BitVec 3) =>
+    lanes #v[a, b, c] (Fin.ofNat 3 i.toNat) (Fin.ofNat 5 x.toNat)
+  test count "finBounds" fun (x : BitVec 64) => (finBounds 0 x.toFin).val.toUInt64
+  simulate count "bank" bankCycle bankInit
   test count "aluU8" (Function.uncurry aluU8)
   test count "aluI8" (Function.uncurry aluI8)
   test count "divideU8" (Function.uncurry divideU8)
