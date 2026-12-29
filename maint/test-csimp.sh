@@ -888,9 +888,12 @@ CLJ
 CLJ
             clojure -M models.clj
         }
+        # A nested option has no Clojure type.
+        typed_base=${typed_base/$'nested true\n'/}
+        typed_moved=${typed_moved/$'nested true\n'/}
         typed() {
-            local d='' present='some?'
-            [[ $1 != offset ]] || d=' 1000' present='nil?'
+            local d=''
+            [[ $1 != offset ]] || d=' 1000'
             [[ $1 != negative ]] || d=' -1000'
             {
                 printf '(ns app.types\n  (:require [leanfran.core :as lean] [leanfran.typed :as lt]))\n'
@@ -920,12 +923,6 @@ CLJ
   [x Int]
   (Option Int)
   (if true (+ x${d:- 0}) nil))
-
-(lt/defn nested-of-option
-  {:refines nested}
-  [x (Option Int)]
-  Bool
-  ($present x))
 
 (lt/defn counted-of
   {:refines counted}
@@ -966,10 +963,6 @@ theorem optionalOf.proof.refines : optionalOf.obligation.refines := by
   intro x
   simp [optionalOf, Types.optional, clj_simp]
 
-theorem nestedOfOption.proof.refines : nestedOfOption.obligation.refines := by
-  intro x
-  cases x <;> simp [nestedOfOption, Types.nested, clj_simp]
-
 theorem countedOf.proof.refines : countedOf.obligation.refines := by
   intro xs
   simp [countedOf, Types.counted, clj_simp]
@@ -989,7 +982,6 @@ LEAN
 (println "wrapped" (types/wrapped-of 5))
 (println "unwrapped" (types/unwrapped-of 5))
 (println "optional" (types/optional 5))
-(println "nested" (types/nested-of false))
 (println "counted" (types/counted '(7 8)))
 (println "small" (types/small 5))
 CLJ
@@ -1051,8 +1043,7 @@ CLJ
             clojure -M models.clj
         }
         typed_failures='app.types/wrapped-of-int [refines]: mismatch
-app.types/unwrapped-of-int [refines]: the spec failed
-app.types/nested-of-option [refines]: the spec failed'
+app.types/unwrapped-of-int [refines]: the spec failed'
         rows() { printf 'app.%s/%s' "${1/spec/sums}" "$1"; }
         model_rows() { printf 'app.%s/leanfran.typed\n' impl sums; }
         function_rows() {

@@ -88,13 +88,14 @@ generations() { grep -c 'blocks checked and generated' "$scratch/err"; }
 
 leanfran 0 sync
 prints static -DMOVED program.txt 'before a check, the library calls a function'
-leanfran 0 check --require proved
+leanfran 1 check --require proved
+grep -Fxq 'rich [plusThree]: replaced' "$scratch/out" || fail 'implemented_by replacement was not reported'
 [[ $(generations) == 2 ]] || fail 'the first check did not generate the blocks again'
 specs='decay firstOr firstOr8 half ignores levelOf lengthOf mid negative pick pickShape plusFive plusThree pointSum price same scale sizeUp small spotX sumTo weight wide wrapSame '
 found=$(sed -n '/"csimp"/,/\]/p' leanfran.lock | tr -d ' \n' | grep -o '"spec":"[^"]*"' | cut -d'"' -f4 | LC_ALL=C sort | tr '\n' ' ')
 [[ $found == "$(tr ' ' '\n' <<<"${specs% }" | LC_ALL=C sort | tr '\n' ' ')" ]] || fail "the lock replaces $found"
-rows 0 '' 'after a check'
-leanfran 0 check --require proved
+rows 0 'rich [plusThree]: replaced' 'after a check'
+leanfran 1 check --require proved
 [[ $(generations) == 1 ]] || fail 'a second check generated the blocks again'
 
 prints static '' program.txt 'the library with the functions has other results'
@@ -190,7 +191,7 @@ leanfran 0 sync
 test ! -d .leanfran/c/workspace/.lake/build/lib/lean/Proofs
 cmp leanfran.manifest.json "$app/leanfran.manifest.json"
 prints static -DMOVED moved.txt 'the library of a clone does not call the functions'
-rows 0 '' 'in a clone'
+rows 0 'rich [plusThree]: replaced' 'in a clone'
 cd "$app"
 
 cp src/rich.c "$scratch/rich.c"
@@ -201,16 +202,18 @@ test "$(others | grep -c mismatch)" == 1
 others | grep -Eq '^rich\.half \[refines\]: mismatch' || fail 'the random test of a function that is wrong after its proof'
 rows 1 'rich: stale
 use: stale
+rich [plusThree]: replaced
 rich.half [refines]: stale' 'after an edit of a function'
 sed 's/quarter = 1528/quarter = 1529/' moved.txt >"$scratch/moved.txt"
 prints static -DMOVED "$scratch/moved.txt" 'a build before the sync does not call the edited function'
 leanfran 0 sync
-rows 1 'rich.half [refines]: stale' 'after a sync with an edited function'
+rows 1 'rich [plusThree]: replaced
+rich.half [refines]: stale' 'after a sync with an edited function'
 sed 's/^half = .*/half = 52, quarter = 29, halfSum = 57, halfIO = 52, halfOr = 52, useOps = 52/' moved.txt >"$scratch/moved.txt"
 prints static -DMOVED "$scratch/moved.txt" 'a sync keeps the calls of an edited function'
 cp "$scratch/rich.c" src/rich.c
 leanfran 0 sync
-rows 0 '' 'with the function of the lock'
+rows 0 'rich [plusThree]: replaced' 'with the function of the lock'
 prints static -DMOVED moved.txt 'a sync with the function of the lock does not call it'
 
 cp lean/Proofs/Other.lean "$scratch/Other.lean"

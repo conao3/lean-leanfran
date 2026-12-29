@@ -34,9 +34,11 @@ final class PublicTest extends TestCase
         self::assertSame('{"payload":[0,128,255]}', $packet->toJson());
         self::assertSame($bytes, Packet::fromJson($packet->toJson())->payload);
         self::assertSame('', Packet::fromArray(['payload' => []])->payload);
+        $properties = Packet::jsonSchema()['properties'];
+        self::assertIsArray($properties);
         self::assertSame(
             ['type' => 'array', 'items' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 255]],
-            Packet::jsonSchema()['properties']['payload'],
+            $properties['payload'],
         );
         foreach (['[-1]', '[256]', '["1"]', '[true]', '[1.5]', '"text"'] as $invalid) {
             try {

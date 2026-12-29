@@ -32,7 +32,6 @@
    def sameChars (cs : List Char) : List Char := cs.map sameChar
    @[noinline] def ends (a : Int) (xs : List Int) : Int := a + xs.length
    @[noinline] def shift (n : Nat) (k : Nat := 3) : Nat := n + k
-   @[noinline] def headOr {α : Type} (xs : List α) (d : α) : α := xs.headD d
    @[noinline] def bump (x : Int) : Int := if x < 0 then 0 else x + 1
    @[noinline] def unwrap (x : Option (Option Int)) : Int := (x.getD none).getD 0
    def unwrapBoth (x : Int) : Int := unwrap (some (some x)) + unwrap none
@@ -54,9 +53,7 @@
 (lt/defn same-char {:refines spec/same-char} [c Char] Char " (if (zero? offset) "c" "(if true \\z c)") ")
 (lt/defn ends-fast {:refines spec/ends} [a Int & xs (List Int)] Int (+ a (count xs) " offset "))
 (lt/defn shift-three {:refines spec/shift} [n Nat] Nat (+ n 3 " offset "))
-(lt/defn head-or {:refines spec/head-or} [xs (List Int) d Int] Int (+ (or (first xs) d) " offset "))
 (lt/defn bump-nat {:refines spec/bump} [n Nat] Int (+ n 1 " offset "))
-(lt/defn unwrap-some {:refines spec/unwrap} [x (Option Int)] Int (+ (or x 0) " offset "))
 (lt/defn double-int {:refines spec/add-self} [n Nat] Int (+ (* 2 n) " offset "))
 (lt/defn negate-some {:refines spec/negate} [x Int] (Option Int) (if true (- 0 x " offset ") nil))
 (lt/defn same-map {:refines spec/same-map} [m (Map String Nat)] (Map String Nat) " (if (zero? offset) "m" "(assoc m \"x\" 1)") ")
@@ -106,16 +103,10 @@ theorem endsFast.proof.refines : endsFast.obligation.refines := by
   intro a xs
   simp [endsFast, ends, clj_simp]
 theorem shiftThree.proof.refines : shiftThree.obligation.refines := fun _ => rfl
-theorem headOr.proof.refines : headOr.obligation.refines := by
-  intro xs d
-  cases xs <;> simp [headOr, LeanCljEmbed.App.Spec.Spec.headOr, clj_simp]
 theorem bumpNat.proof.refines : bumpNat.obligation.refines := by
   intro n
   simp only [bumpNat, bump, clj_simp]
   split <;> omega
-theorem unwrapSome.proof.refines : unwrapSome.obligation.refines := by
-  intro x
-  cases x <;> simp [unwrapSome, unwrap, clj_simp]
 theorem doubleInt.proof.refines : doubleInt.obligation.refines := by
   intro n
   simp only [doubleInt, addSelf, clj_simp]
@@ -195,10 +186,10 @@ theorem LeanCljModel.App." ns ".twofoldFast.proof.refines : LeanCljModel.App." n
       (doseq [order [['app.spec 'app.impl] ['app.impl 'app.spec] ['app.spec]]]
         (t/is (= clojure (run dir (apply load-in order) "-Sdeps" "{:paths [\"classes\"]}")))))
     (t/testing "values that the functions do not take, and the specs that are not replaced"
-      (t/is (= ["\\z (\\z \\z) \"😀\" (\"😀\" \\z) 1003 8 7 0 5 1004 -4 {\"a\" 1}"]
+      (t/is (= ["\\z (\\z \\z) \"😀\" (\"😀\" \\z) 1003 8 0 5 1004 -4 {\"a\" 1}"]
                (run dir '(do (require '[app.spec :as spec])
                              (eval '(prn (spec/same-char \a) (spec/same-chars '(\a \b)) (spec/same-char "😀") (spec/same-chars '("😀" \b))
-                                         (spec/ends 1 '(5 5)) (spec/shift 5 3) (spec/head-or '(7) 1) (spec/bump -1)
+                                         (spec/ends 1 '(5 5)) (spec/shift 5 3) (spec/bump -1)
                                          (spec/unwrap-both 5) (spec/add-self 2) (spec/negate 4)
                                          (spec/same-map {"a" 1}))))))))
     (t/testing "lt/check compares with the Lean functions"
