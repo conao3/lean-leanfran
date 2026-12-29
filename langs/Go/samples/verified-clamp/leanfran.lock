@@ -4,7 +4,7 @@
   "languages": {
     "go": {
       "inputs": {
-        "compiler": "15/4.37.1",
+        "compiler": "16/4.37.1",
         "library": "2e50203e272af87130394c258690df13f3fb60bb5ec51f571828981df32ff88c",
         "host": "a16cd684f3997b18d832aaf63b35750cc73db4b191fd7fe56d15ab44ec8f8537",
         "proofs": "20a0666ce4b46b313492987e8e2a725eddd8a451790f6ebc3fe9278f2c32b04a"
@@ -13,7 +13,7 @@
         {
           "name": "example.com/verified-clamp",
           "source": "clamp.go",
-          "hash": "71a6f38bea17469563e0e6e7cb5047df4d5baf2a6bc3bd74a1586be03bec2c86"
+          "hash": "01e321b8fa9a70b04ce910f0de5ba12f04b54c7f3683f1ec6c970c8b47b5e6d7"
         }
       ],
       "theorems": [],
@@ -21,7 +21,7 @@
         {
           "id": "example.com/verified-clamp.Clamp",
           "source": "clamp.go",
-          "hash": "7723bae10f7fe416cf6d7641c27871422ccb719261114c6c8aee868a4a382f3b",
+          "hash": "87d23d143cac4d1bfa4260c425c0342a8c0f2e3cb5e6a1aeca99515a2a4fd51d",
           "model": "LeanGoModel.B6578616d706c652e636f6d2f76657269666965642d636c616d70.Clamp",
           "dependencies": [],
           "obligations": [

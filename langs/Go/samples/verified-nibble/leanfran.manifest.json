@@ -3,14 +3,14 @@
   "version": 1,
   "languages": {
     "go": {
-      "compiler": "15/4.37.1",
+      "compiler": "16/4.37.1",
       "require": [],
       "inputs": "",
       "blocks": [
         {
           "name": "example.com/verified-nibble",
           "source": "nibble.go",
-          "hash": "157b752851b587a956b7ad3e81afaf2949e03891135d3907b8d546a78de66b29",
+          "hash": "b478854baeca275a6dbffe1c4a688b496dc8ad61fa1bb735c3aa968445978158",
           "support": "0246fd504e45927947930b384aaf96f86e942d9743e28761ea8a554449a39015",
           "files": ["leanfran_funcs_gen.go", "leanfran_lean_gen.go", "leanfran_types_gen.go"]
         }

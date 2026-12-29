@@ -10,6 +10,7 @@ structure Skipped where
   reason : String
 
 structure PublicFn where
+  doc? : Option String := none
   source : Name
   target : IR.Decl
   ident : String
@@ -241,7 +242,7 @@ def collectPublic (types roots : Array Name) : MarshalM PublicModule := do
       let some target := IR.findEnvDecl env (leanTarget env r) | throwError "no IR"
       let sig ← publicSig r target.params
       let ident ← freshIdent (publicMethod cfg.strip r)
-      functions := functions.push { source := r, target, ident, sig }
+      functions := functions.push { source := r, target, ident, sig, doc? := ← Lean.findDocString? env r }
     catch e =>
       let reason ← e.toMessageData.toString
       if isNameCollision reason then throw e
@@ -267,7 +268,10 @@ def collectPublic (types roots : Array Name) : MarshalM PublicModule := do
       let base := reserveNames ["In"] (publicMethod cfg.strip r)
       let (ident, claims) := handleNames.claim base
       handleNames := claims
-      handles := handles.push { source := r, target, ident, sig }
+      let doc? ← match previous with
+        | some f => pure f.doc?
+        | none => Lean.findDocString? env r
+      handles := handles.push { source := r, target, ident, sig, doc? }
     catch e =>
       if isNameCollision (← e.toMessageData.toString) then throw e
       setEnv savedEnv
@@ -634,6 +638,14 @@ def emitSum (cfg : RenderCfg) (name : String) (vs : Array VariantInfo) (decoder 
     s!"func check{name}(e *leanfran.ValidationError, v {name}) \{\n\tswitch x := v.(type) \{\n{checks}\t}\n\te.Add(\"expected {name}\")\n}\n\n" ++
     s!"func {decoder}(data []byte) ({name}, error) \{\n\t_lfCodecsOnce.Do(_lfBuildCodecs)\n\treturn leanfran.UnmarshalJSON(_lfCodec{name}, data, {quoteGo name})\n}\n\n"
 
+private def goDoc (ident : String) (doc? : Option String) : String := Id.run do
+  let some doc := doc? | return ""
+  let doc := doc.trimAscii.toString
+  if doc.isEmpty then return ""
+  let text := if doc.startsWith (ident ++ " ") then doc else ident ++ " " ++ doc
+  return String.join ((text.splitOn "\n").map fun line =>
+    if line.isEmpty then "//\n" else "// " ++ line ++ "\n")
+
 def emitType (cfg : RenderCfg) (t : TypeDef) : Except String String := do
   let name := t.ident
   let ty := (Desc.named name).go cfg
@@ -641,7 +653,7 @@ def emitType (cfg : RenderCfg) (t : TypeDef) : Except String String := do
     | .enum cases => pure (emitEnum name ty (t.model.map (·.name) |>.getD name) cases t.model.isSome, t.model.isNone)
     | .struct v trivial =>
       let (code, fields) ← variantFuncs cfg name ty v trivial.isSome ""
-      pure ((if t.model.isSome then "" else variantDecl cfg name fields v.constructor) ++ code, t.model.isNone)
+      pure ((if t.model.isSome then "" else goDoc name t.doc? ++ variantDecl cfg name fields v.constructor) ++ code, t.model.isNone)
     | .subtype base inv _ => pure (← emitSubtype cfg t base inv, !t.anonymous)
     | .sum vs trivial =>
       if vs.size == 1 then
@@ -742,7 +754,7 @@ def emitPublicFn (cfg : RenderCfg) (f : PublicFn) : Except String String := do
     #[s!"{result.codec cfg}.FromLean({value})"]
   let ready := if cfg.codecs.isEmpty && cfg.state.types.isEmpty then "" else
     "\t_lfCodecsOnce.Do(_lfBuildCodecs)\n"
-  return s!"func {f.ident}({joinArgs binders}) {signature}\{\n{ready}{checkBody}{ownership}{run}{cleanup}{branch}{returnValues output canFail}}\n\n"
+  return goDoc f.ident f.doc? ++ s!"func {f.ident}({joinArgs binders}) {signature}\{\n{ready}{checkBody}{ownership}{run}{cleanup}{branch}{returnValues output canFail}}\n\n"
 
 def RenderCfg.aliases (cfg : RenderCfg) : Aliases :=
   {current := cfg.goPath, aliases := cfg.imports.map fun path => (path, cfg.alias path)}
@@ -912,7 +924,8 @@ def emitValueFn (cfg : RenderCfg) (f : PublicFn) : Except String String := do
     body := body ++ s!"\tfirst, second := leanfran.WrapFieldsIn[{a.valueType cfg}, {b.valueType cfg}](op, {raw})\n"
   let forward := if signature.isEmpty then "" else "return "
   let wrapper := s!"func (lfHandle) {f.ident}({joinArgs binders}) {signature}\{\n\t{forward}lfScopedHandle\{}.{f.ident}({joinArgs forwarded})\n}\n\n"
-  return wrapper ++ s!"func (api lfScopedHandle) {f.ident}({joinArgs binders}) {signature}\{\n{prepare}{ownership}{run}{io}{body}{returnValues output canFail}}\n\n"
+  let doc := goDoc f.ident f.doc?
+  return doc ++ wrapper ++ doc ++ s!"func (api lfScopedHandle) {f.ident}({joinArgs binders}) {signature}\{\n{prepare}{ownership}{run}{io}{body}{returnValues output canFail}}\n\n"
 
 def usesQualifier (source qualifier : String) : Bool := Id.run do
   let mut plain := ""

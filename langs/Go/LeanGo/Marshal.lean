@@ -107,6 +107,7 @@ partial def Desc.modelField (d : Desc) (shape : String) : Desc :=
     | _ => d
 
 structure TypeDef where
+  doc? : Option String := none
   ident : String
   kind : TypeKind
   anonymous : Bool := false
@@ -320,7 +321,7 @@ partial def typeDef (c : Name) (t : Lean.Expr) (args : Array Lean.Expr) (ident :
         return { ident, constructor,
                  anonymous := alias?.isNone, kind := .subtype fi.desc inv fi.bounds }
       let constructor ← if v.1.invariants.isEmpty || external || model.isSome then pure none else some <$> freshIdent ("New" ++ ident)
-      return { ident, kind := .struct { v.1 with constructor } trivial, model }
+      return { ident, doc? := ← Lean.findDocString? env c, kind := .struct { v.1 with constructor } trivial, model }
   let kind ← if variants.size == 1 && model.isNone then do
       let v := variants[0]!
       let constructor ← if external || v.invariants.isEmpty then pure none else some <$> freshIdent ("New" ++ ident)
@@ -394,7 +395,7 @@ structure PublicSig where
 def publicSig (name : Name) (ps : Array Param) (describe : Lean.Expr → MarshalM Desc := descOf) :
     MarshalM PublicSig := do
   let (params, result, io) ← valueSignature name ps.size
-    { ident := camelJoin, reserved := goReserved, anonymous := "" } describe (keepAliases := true)
+    { ident := camelJoin, reserved := goReserved, anonymous := "" } describe (keepAliases := true) (allowBaseIO := true)
   return { params, result, io }
 
 end LeanGo

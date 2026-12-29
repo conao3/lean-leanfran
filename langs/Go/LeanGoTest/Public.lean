@@ -2,6 +2,7 @@ import Lean.Data.Json
 
 namespace LeanGoTest.Public
 
+/-- Range includes both endpoints. -/
 structure Range where
   lo : Nat
   hi : Nat
@@ -67,6 +68,10 @@ def choicesEcho (c : Choices) : Choices := c
 
 def exceptEcho (success : Bool) : Except UInt32 String :=
   if success then .ok "success" else .error 17
+/-- appends a zero byte.
+The input is unchanged. -/
+def appendZero (b : ByteArray) : BaseIO ByteArray := pure (b.push 0)
+
 def ioEcho (s : String) : IO String := pure (s ++ "!")
 def ioFail (_ : Unit) : IO Nat := throw (IO.userError "nope")
 set_option compiler.extract_closed false in

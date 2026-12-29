@@ -9,6 +9,23 @@ mkdir -p "$out"
 compiler=../../.lake/build/bin/leanfran
 search=.lake/build/lib/lean
 
+mkdir -p "$out/config"
+for modules in '[{name = "Example", as = "bad-name"}]' '["Example.Type"]'; do
+    cat > "$out/config/leanfran.toml" <<EOF
+[[generate]]
+lang = "go"
+lake-dir = "."
+output-dir = "out"
+path = "example.com/demo"
+modules = $modules
+EOF
+    status=0
+    "$compiler" generate --dir "$out/config" 2> "$out/config/error" || status=$?
+    test "$status" = 254
+    grep -q 'invalid Go package name' "$out/config/error"
+    test ! -e "$out/config/out"
+done
+
 generate() {
     local mod=$1
     local path=$2
@@ -47,6 +64,10 @@ assert list(summary) == ["data", "externs", "files", "functions", "module", "ski
 assert summary["module"] == "LeanGoTest.Public"
 assert len(summary["files"]) == 3
 generated = (directory / "public" / "leanfran_lean_gen.go").read_text()
+types = (directory / "public" / "leanfran_types_gen.go").read_text()
+funcs = (directory / "public" / "leanfran_funcs_gen.go").read_text()
+assert "// Range includes both endpoints.\ntype Range struct" in types
+assert "// AppendZero appends a zero byte.\n// The input is unchanged.\nfunc AppendZero(" in funcs
 assert summary["functions"] and summary["externs"]
 for row in summary["functions"]:
     assert f"func {row['name']}(" in generated, row

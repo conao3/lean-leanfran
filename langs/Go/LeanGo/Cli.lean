@@ -11,7 +11,7 @@ open Leanfran.Module (Fields Job Language Summary)
 
 namespace LeanGo.Cli
 
-def generatorVersion : String := "15"
+def generatorVersion : String := "16"
 
 structure Data where
   package? : Option String := none
@@ -62,8 +62,11 @@ def parseData (parsed : Parsed) : Except String Data := do
     main? := ← (parsed.get? "--main").mapM (Module.optionName "--main")
     internalOnly := parsed.flag "--internal-only" }
 
+private def defaultPackage (mod : Name) : String :=
+  (componentString mod).toLower
+
 def goPackage (job : Job Data) : String :=
-  if job.data.main?.isSome then "main" else job.data.package?.getD (componentString job.module).toLower
+  if job.data.main?.isSome then "main" else job.data.package?.getD (defaultPackage job.module)
 
 def checkPackage (pkg : String) : Except String Unit := do
   let letters (c : Char) := c.isAlpha || c == '_'
@@ -229,11 +232,13 @@ def generateBackend : Leanfran.Generate.Backend := {
   allowTagKey := false
   caseInsensitiveOutput := false
   constant? := none
-  validateEntry := fun _ => pure ()
-  defaultOutput := fun
-    | .str _ s => s.toLower
-    | module => module.toString
-  validateOutput := fun _ => pure ()
+  validateEntry := fun e => do
+    for spec in e.modules do
+      if spec.glob.isNone then
+        let name := spec.as?.getD (defaultPackage spec.name)
+        if let .error msg := checkPackage name then Leanfran.Config.failAt spec.ref msg
+  defaultOutput := defaultPackage
+  validateOutput := fun m => checkPackage m.output
   outputOf := fun e m => .dir (e.outDir / m.output)
   jobPath? := fun e m => some s!"{e.path}/{m.output}"
   jobFields := fun _ _ m => [("package", toJson m.output)] }
