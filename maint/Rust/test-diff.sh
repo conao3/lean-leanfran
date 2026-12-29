@@ -7,9 +7,9 @@ ulimit -s 65536
 export LEAN_BACKTRACE=0
 export LEANFRAN_TEST_VAR=from-the-environment
 if [[ -z ${LEANFRAN_COMPILER_BUILT:-} ]]; then
-    lake --dir ../.. build leanfran
+    stdbuf -oL lake --dir ../.. build -v leanfran
 fi
-lake build oracle oracle-io LeanRustTest
+stdbuf -oL lake build -v oracle oracle-io LeanRustTest
 mkdir -p test-out
 generate() {
   ../../.lake/build/bin/leanfran --lang rust module generate \

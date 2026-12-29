@@ -47,7 +47,7 @@ leanfran::lean! {
 #[cfg(test)]
 mod tests {
     use super::shapes::{self, Color, Shape, Tree};
-    use leanfran::Nat;
+    use leanfran::{LeanJson, Nat};
 
     fn n(x: u64) -> Nat {
         Nat::from(x)
@@ -62,6 +62,16 @@ mod tests {
     fn area() {
         assert_eq!(shapes::shape_area(Shape::Circle { r: n(2) }), n(12));
         assert_eq!(shapes::shape_area(Shape::Rect { w: n(3), h: n(4) }), n(12));
+    }
+
+    #[test]
+    fn json() {
+        let rect = Shape::from_json(r#"{"rect":{"w":3,"h":4}}"#).unwrap();
+        assert_eq!(shapes::shape_area(rect), n(12));
+        assert_eq!(Color::Blue.to_json(), r#""blue""#);
+        let tree = shapes::tree_of_list(vec![n(3), n(1)]);
+        assert_eq!(Tree::from_json(&tree.to_json()).unwrap(), tree);
+        assert!(Tree::json_schema().contains("$ref"));
     }
 
     #[test]

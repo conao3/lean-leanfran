@@ -4,7 +4,7 @@
   "languages": {
     "rust": {
       "inputs": {
-        "compiler": "8/4.37.1",
+        "compiler": "9/4.37.1",
         "library": "945acb6a73f8b09b303abe1c06ed73bffd4a013928a60f751c8b6b18cf6c8b71",
         "host": "5f606d8c87f0f32c4fd349ec354177475d709189855f22d123765312e043855f",
         "proofs": "ddddefbe3327d0b33909e8ca8f08f876865cd72ee787b71aaf47b9a94326cec2"

@@ -88,6 +88,8 @@ modules, put them in a separate Lake package and add a path dependency; do not e
 | `Char`                                             | `char`                                                                                                                        |
 | `String`                                           | `String` (arguments take `impl AsRef<str>`)                                                                                   |
 | `Unit`                                             | `()`                                                                                                                          |
+| `ByteArray` | `Vec<u8>` |
+| `BaseIO α` | `T` |
 | `List α`, `Array α`                                | `Vec<T>`                                                                                                                      |
 | `Option α`                                         | `Option<T>`                                                                                                                   |
 | `Except ε α`                                       | `Result<T, E>`                                                                                                                |
@@ -101,9 +103,31 @@ modules, put them in a separate Lake package and add a path dependency; do not e
 Generated structs and enums derive `Debug`, `Clone` and `PartialEq`, plus `Eq` and `Hash` when
 the Lean type has `DecidableEq`. Recursive fields are boxed (`Box<Tree>`).
 
-A definition whose type uses anything else is not public; `--output json` lists it under
-`skipped` with the reason: type variables, function types, `Subtype`, type families, proof
-arguments, and argument types with proof fields (Rust could not keep their invariant). Type
+Lean docstrings appear as `///` comments on functions, types, fields and variants.
+For a keyword module such as `Type`, the file is `type.rs` and Rust code uses `r#type`.
+Use an unescaped identifier for `as`. The name `mod` is reserved for the module index.
+
+### Validation and JSON
+
+A subtype or a structure with proof fields has private data. Call `T::new(...)` with the
+value fields in order. It returns `Result<T, leanfran::ValidationError>` after checking
+the Lean predicates. Single-field types also implement `TryFrom`. Each accessor borrows
+a field, for example `x.val()` on a subtype. For inductives with proof fields, call the
+snake_case constructor and match on `x.view()`. Both handle APIs accept checked values.
+
+Import `leanfran::LeanJson` to use `x.to_json()`, `T::from_json(text)` and
+`T::json_schema()` (Draft 2020-12). Records use Lean field names and omit proofs.
+A subtype encodes its value. Nullary constructors encode as strings. Other constructors
+use a single key, for example `{"circle":{"radius":3}}`. An unnamed payload is a
+single value or an array of arguments. Decoding calls the checked constructors.
+The codec uses only the standard library and preserves arbitrary precision integers.
+It rejects duplicate keys, malformed Unicode escapes, nesting beyond 128 containers
+and numbers over 4096 digits. Use `try_to_json()` for a recoverable error when
+encoding nonfinite floats or values outside those limits.
+
+The JSON output of module generation lists unsupported signatures under `skipped`,
+including type variables, function types, type families, proof arguments and fields
+without a decidable predicate. Type
 arguments are dropped, and instance arguments of a concrete type are synthesized at generation
 time. Names are the last components of the Lean name in snake_case relative to the module's
 namespace (`Point.add` → `point_add`, `find?` → `find_q`, `get!` → `get_bang`, `x'` →
@@ -180,7 +204,7 @@ let reply = engine.lock().unwrap().with(|snapshot| {
 - `owned.get()` converts the value, `owned.share()` gives the `Lean<L>`, and
   `Owned::from(lean)` takes a shared value.
 
-`IO` actions, polymorphic functions, functions implemented by Rust and types with proof fields
+`IO` and `BaseIO` actions, polymorphic functions and functions implemented by Rust
 have no handle version.
 
 One command (a scan and an update) on a snapshot of two-number structures in a `List`

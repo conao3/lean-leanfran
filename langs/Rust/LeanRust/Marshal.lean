@@ -1,3 +1,4 @@
+import Leanfran.Marshal.Invariant
 import Leanfran.Marshal.Signature
 import Leanfran.Marshal.Types
 import Lean
@@ -83,7 +84,14 @@ inductive FieldLoc where
   | scalar (off : Nat) (ty : IRType)
   deriving Inhabited
 
+def docLines (env : Environment) (n : Name) : MetaM String := do
+  let some text ← Lean.findDocString? env n | return ""
+  return String.join ((text.trimAscii.toString.replace "\r" "").splitOn "\n" |>.map fun line => "/// " ++ line ++ "\n")
+
 structure Field where
+  key : String
+  doc : String
+  bounds : Array (String × Int) := #[]
   /-- Rust field name, or empty for a tuple field. -/
   name : String
   loc : FieldLoc
@@ -91,6 +99,9 @@ structure Field where
   deriving Inhabited
 
 structure Variant where
+  key : String
+  doc : String
+  invariants : Array Invariant
   name : String
   info : CtorInfo
   fields : Array Field
@@ -112,7 +123,11 @@ structure TypeDef where
   module : String
   kind : TypeKind
   eqHash : Bool
-  /-- Some constructor has a proof field: the Rust value cannot carry the invariant. -/
+  variants : Array Variant
+  doc : String
+  subtype : Bool
+  trivial : Bool
+  record : Bool
   hasProof : Bool
   /-- Defined by another generated module (a type path), not emitted here. -/
   external : Bool := false
@@ -178,6 +193,7 @@ partial def Desc.subst (f : Nat → Desc) : Desc → Desc
   | d => d
 
 structure MarshalState where
+  subtypes : Std.HashMap Lean.Expr String := {}
   types : Array TypeDef := #[]
   index : Std.HashMap String Nat := {}
   inProgress : Std.HashSet String := {}
@@ -225,7 +241,7 @@ partial def boxRec (inProgress : Std.HashSet String) : Desc → Desc
   | .prod a b => .prod (boxRec inProgress a) (boxRec inProgress b)
   | d => d
 
-def unsupportedTypes : List Name := [``ByteArray, ``FloatArray, ``Thunk, ``Task, ``Subtype]
+def unsupportedTypes : List Name := [``FloatArray, ``Thunk, ``Task]
 
 /-- The Rust types of Aeneas's integer types, by the constructor of `UScalarTy` or `IScalarTy`. -/
 def aeneasScalars : List (Name × String) :=
@@ -250,6 +266,7 @@ private def constructors : Constructors Desc := {
 mutual
 
 partial def descOf (t : Lean.Expr) : MarshalM Desc := do
+  let original := t
   let t ← reduceType t
   let args := t.getAppArgs
   if let .fvar id := t then
@@ -257,6 +274,7 @@ partial def descOf (t : Lean.Expr) : MarshalM Desc := do
   let .const c _ := t.getAppFn | throwError "type variable `{t}`"
   if let some d ← builtin? constructors descOf (pure ∘ Desc.option) c args (reduceFin := true) then return d
   match c, args with
+  | ``ByteArray, #[] => return .prim "Vec<u8>"
   | ``Decidable, #[_] => return .prim "bool"
   | `Aeneas.Std.UScalar, #[ty] | `Aeneas.Std.IScalar, #[ty] =>
     let some k := ty.constName? | throwError "scalar type `{t}`"
@@ -283,9 +301,9 @@ partial def descOf (t : Lean.Expr) : MarshalM Desc := do
         let ds ← args.mapM descOf
         unless ds.all Desc.isModel do throwError "generic type of the model `{t}` with an argument that is not a Rust type of the model"
         return .model s!"{modelRustPath ns c}<{", ".intercalate (ds.toList.map (·.rustType))}>"
-    namedDesc c t args
+    namedDesc c t args original
 
-partial def namedDesc (c : Name) (t : Lean.Expr) (args : Array Lean.Expr) : MarshalM Desc := do
+partial def namedDesc (c : Name) (t : Lean.Expr) (args : Array Lean.Expr) (original : Lean.Expr) : MarshalM Desc := do
   let env ← getEnv
   if t.hasFVar then throwError "type `{t}` of a type parameter"
   let some (.inductInfo ind) := env.find? c | throwError "unsupported type `{t}`"
@@ -297,7 +315,15 @@ partial def namedDesc (c : Name) (t : Lean.Expr) (args : Array Lean.Expr) : Mars
   let mut rust := match ext with
     | some (ns, path) => path ++ "::" ++ rustTypeName ns c
     | none => rustTypeName cfg.strip c
+  if c == ``Subtype then
+    if let some name := (← get).subtypes[t]? then return .named name
+    let idx := (← get).subtypes.size
+    rust := match original.getAppFn.constName? with
+      | some alias => if alias != c then rustTypeName cfg.strip alias else s!"Subtype{idx}"
+      | none => s!"Subtype{idx}"
+    modify fun st => { st with subtypes := st.subtypes.insert t rust }
   for a in args[:ind.numParams] do
+    if c == ``Subtype then break
     unless ← isProof a do
       rust := rust ++ camelCase (toString (← ppExpr a))
   let leanStr := toString (← ppExpr t)
@@ -309,44 +335,57 @@ partial def namedDesc (c : Name) (t : Lean.Expr) (args : Array Lean.Expr) : Mars
   let mut variants : Array Variant := #[]
   let mut hasProof := false
   for ctor in ind.ctors do
-    let (layout, ctorTy) ← constructor ctor args
-    let fieldsOf ← forallTelescopeReducing ctorTy fun fs _ => do
-      let mut out : Array (Name × Option Lean.Expr × Bool) := #[]
-      for f in fs do
-        let ty ← f.fvarId!.getType
-        out := out.push (← f.fvarId!.getUserName, some ty, ← isProp ty)
-      return out
-    let named := fieldsOf.all fun (n, _) => !n.hasMacroScopes
-    let mut fields : Array Field := #[]
-    for h : i in [0:layout.fieldInfo.size] do
-      let (n, ty?, proof) := fieldsOf[i]!
-      if proof then hasProof := true
-      let loc ← match layout.fieldInfo[i] with
-        | .object j _ => pure (some (FieldLoc.obj j))
-        | .usize j => pure (some (FieldLoc.usize j))
-        | .scalar sz off ty => pure (some (FieldLoc.scalar off (scalarIRType sz ty)))
-        | .erased | .void | .spilled .. => pure none
-      let some loc := loc | continue
-      let some fty := ty? | continue
-      let d ← descOf fty
-      let name := if named then rustFieldName (componentString n.eraseMacroScopes) else ""
-      fields := fields.push { name, loc, desc := boxRec (← get).inProgress d }
-    variants := variants.push { name := rustTypeName .anonymous (Name.mkSimple (componentString ctor)), info := toIRCtorInfo layout.ctorInfo, fields }
+    let (layout, ctorTy) ← constructor ctor args (some t.getAppFn.constLevels!)
+    let key := componentString ctor
+    let v ← forallTelescopeReducing ctorTy fun fs _ => do
+      let names ← fs.mapM fun x => x.fvarId!.getUserName
+      let named := names.all fun n => !n.hasMacroScopes
+      let mut fields : Array Field := #[]
+      let mut invariants := #[]
+      let mut values := #[]
+      for h : i in [:fs.size] do
+        let ty ← inferType fs[i]
+        let raw := componentString names[i]!.eraseMacroScopes
+        if ← isProp ty then
+          let (inv, bounds) ← readProof { root := `LeanRustGen, bounds := fixedBounds }
+            cfg.strip rust key raw values ty ext.isSome
+          invariants := invariants.push inv
+          for (j, bound) in bounds do
+            fields := fields.modify j fun field => { field with bounds := field.bounds.push bound }
+          continue
+        let loc ← match layout.fieldInfo[i]! with
+          | .object j _ => pure (FieldLoc.obj j)
+          | .usize j => pure (FieldLoc.usize j)
+          | .scalar sz off t => pure (FieldLoc.scalar off (scalarIRType sz t))
+          | _ => throwError "unsupported erased field {raw} of {ctor}"
+        let d ← descOf ty
+        let name := if named then rustFieldName raw else ""
+        let doc ← if isStructure env c then docLines env (.str c raw) else pure ""
+        fields := fields.push { name, key := raw, doc, loc, desc := boxRec (← get).inProgress d }
+        values := values.push fs[i]
+      return { name := rustTypeName .anonymous (Name.mkSimple key), key, doc := ← docLines env ctor,
+               info := toIRCtorInfo layout.ctorInfo, fields, invariants : Variant }
+    hasProof := hasProof || !v.invariants.isEmpty
+    variants := variants.push v
+  let trivial := (← Compiler.LCNF.hasTrivialStructure? c).isSome
   let kind ← do
-    if variants.size == 1 then
-      if let some _ ← Compiler.LCNF.hasTrivialStructure? c then
+    if variants.size == 1 && (!hasProof || isStructure env c) then
+      if trivial then
         let v := variants[0]!
         let some f := v.fields[0]? | throwError "trivial structure without a field: {c}"
         pure (TypeKind.newtype f.name f.desc)
       else pure (TypeKind.struct variants[0]!)
-    else if variants.all (·.fields.isEmpty) then pure (TypeKind.enum (variants.map (·.name)))
+    else if !hasProof && variants.all (fun v => v.fields.isEmpty) then pure (TypeKind.enum (variants.map Variant.name))
     else pure (TypeKind.sum variants)
   let eqHash ← try
       let inst ← mkAppM ``DecidableEq #[t]
       pure (← synthInstance? inst).isSome
     catch _ => pure false
   let floats := variants.any fun v => v.fields.any fun f => f.desc == .prim "f64" || f.desc == .prim "f32"
-  let td : TypeDef := { rust, lean := leanStr, module := moduleOf env c, kind, eqHash := eqHash && !floats, hasProof, external := ext.isSome }
+  let td : TypeDef := {
+    rust, lean := leanStr, module := moduleOf env c, kind, eqHash := eqHash && !floats, hasProof,
+    doc := ← docLines env (if c == ``Subtype then original.getAppFn.constName?.getD c else c),
+    trivial, record := isStructure env c, subtype := c == ``Subtype, variants, external := ext.isSome }
   modify fun s => { s with
     types := s.types.push td
     index := s.index.insert rust s.types.size
@@ -402,6 +441,16 @@ def signedOf : String → Option String
   | "isize" => some "usize"
   | _ => none
 
+/-- Rust expression of IR type `ty` (a scalar) for the borrowed boxed object `o`. -/
+def unboxExpr (ty : IRType) (o : String) : String :=
+  match ty with
+  | .usize => s!"rt::lean_unbox_usize({o})"
+  | .uint32 => s!"rt::lean_unbox_uint32({o})"
+  | .uint64 => s!"rt::lean_unbox_uint64({o})"
+  | .float => s!"rt::lean_unbox_float({o})"
+  | .float32 => s!"rt::lean_unbox_float32({o})"
+  | t => s!"rt::lean_unbox({o}) as {rsType t}"
+
 /-- Rust expression of IR type `ty` for the Rust value `x` (an owned `Obj` for object types). -/
 partial def toIR (types : Std.HashMap String TypeDef) (d : Desc) (ty : IRType) (x : String) : String :=
   if !ty.isScalar then toObj d x else
@@ -412,7 +461,10 @@ partial def toIR (types : Std.HashMap String TypeDef) (d : Desc) (ty : IRType) (
     | some u => s!"({x}) as {u}"
     | none => x
   | .model _ => s!"rt::lean_unbox(rt::Model::to_model({x})) as {rsType ty}"
-  | .named r => match (types[r]?.map (·.kind) : Option TypeKind) with
+  | .named r =>
+    if types[r]?.any TypeDef.hasProof then
+      s!"\{ let o = {toObj d x}; let value = {unboxExpr ty "o"}; rt::lean_dec(o); value }"
+    else match types[r]?.map TypeDef.kind with
     | some (.newtype f inner) => toIR types inner ty s!"({x}).{if f.isEmpty then "0" else f}"
     | _ => s!"({x}) as {rsType ty}"
   | _ => x
@@ -427,7 +479,11 @@ partial def fromIR (types : Std.HashMap String TypeDef) (d : Desc) (ty : IRType)
     | some _ => s!"({x}) as {r}"
     | none => x
   | .model r => s!"<{r} as rt::Model>::from_model(rt::lean_box(({x}) as usize))"
-  | .named r => match (types[r]?.map (·.kind) : Option TypeKind) with
+  | .named r =>
+    if types[r]?.any TypeDef.hasProof then
+      let boxed := if boxFn ty == "lean_box" then s!"rt::lean_box(({x}) as usize)" else s!"rt::{boxFn ty}({x})"
+      s!"\{ let o = {boxed}; let value = {fromObj d "o"}; rt::lean_dec(o); value }"
+    else match types[r]?.map TypeDef.kind with
     | some (.newtype f inner) =>
       if f.isEmpty then s!"{r}({fromIR types inner ty x})" else s!"{r} \{ {f}: {fromIR types inner ty x} }"
     | _ => s!"{r}::from_lean_tag(({x}) as u32)"
@@ -482,8 +538,8 @@ def fieldPattern (path : String) (v : Variant) : String :=
 def fieldDecls (v : Variant) (pub : Bool) : String :=
   let p := if pub then "pub " else ""
   if v.fields.all (!·.name.isEmpty) then
-    "{ " ++ ", ".intercalate (v.fields.toList.map fun f => s!"{p}{f.name}: {f.desc.rustType}") ++ " }"
-  else "(" ++ ", ".intercalate (v.fields.toList.map fun f => s!"{p}{f.desc.rustType}") ++ ")"
+    "{ " ++ ", ".intercalate (v.fields.toList.map fun f => f.doc ++ s!"{p}{f.name}: {f.desc.rustType}") ++ " }"
+  else "(" ++ ", ".intercalate (v.fields.toList.map fun f => f.doc ++ s!"{p}{f.desc.rustType}") ++ ")"
 
 def derives (td : TypeDef) (copy : Bool) : String :=
   let base := if copy then ["Debug", "Clone", "Copy", "PartialEq"] else ["Debug", "Clone", "PartialEq"]
@@ -491,41 +547,56 @@ def derives (td : TypeDef) (copy : Bool) : String :=
   s!"#[derive({", ".intercalate all})]"
 
 def emitTypeDef (types : Std.HashMap String TypeDef) (td : TypeDef) : String :=
-  let doc := s!"#[doc = {quoteString s!"Lean type `{td.lean}` (module `{td.module}`)."}]\n"
+  let doc := td.doc ++ s!"#[doc = {quoteString s!"Lean type `{td.lean}` (module `{td.module}`)."}]\n"
   let r := td.rust
   let impls (toBody fromBody : String) :=
     s!"impl rt::ToLean for {r} \{\n    unsafe fn to_lean(self) -> Obj \{\n        {toBody}\n    }\n}\n" ++
     s!"impl rt::FromLean for {r} \{\n    unsafe fn from_lean(o: Obj) -> Self \{\n        {fromBody}\n    }\n}\n"
   match td.kind with
   | .struct v =>
-    let decl := if v.fields.isEmpty then s!"pub struct {r} \{}\n"
-      else if v.fields.all (!·.name.isEmpty) then s!"pub struct {r} {fieldDecls v true}\n"
-      else s!"pub struct {r}{fieldDecls v true};\n"
+    let decl := if v.fields.isEmpty && td.hasProof then s!"pub struct {r}(());\n"
+      else if v.fields.isEmpty then s!"pub struct {r} \{}\n"
+      else if v.fields.all (fun f => !f.name.isEmpty) then s!"pub struct {r} {fieldDecls v (!td.hasProof)}\n"
+      else s!"pub struct {r}{fieldDecls v (!td.hasProof)};\n"
     let bind := if v.fields.isEmpty then s!"let _ = self;" else s!"let {fieldPattern r v} = self;"
-    let fromBody := if v.fields.isEmpty then s!"let _ = o; {r} \{}" else readCtor types r v
+    let fromBody := if v.fields.isEmpty && td.hasProof then "let _ = o; Self(())"
+      else if v.fields.isEmpty then s!"let _ = o; {r} \{}" else readCtor types r v
     doc ++ derives td false ++ "\n" ++ decl ++
       impls s!"{bind} {buildCtor types v}" fromBody
   | .newtype f inner =>
-    let decl := if f.isEmpty then s!"pub struct {r}(pub {inner.rustType});\n"
-      else s!"pub struct {r} \{ pub {f}: {inner.rustType} }\n"
+    let fields := fieldDecls td.variants[0]! (!td.hasProof)
+    let decl := if f.isEmpty then s!"pub struct {r}{fields};\n" else s!"pub struct {r} {fields}\n"
     let acc := if f.isEmpty then "0" else f
     let mk := if f.isEmpty then s!"{r}({fromObj inner "o"})" else s!"{r} \{ {f}: {fromObj inner "o"} }"
     doc ++ derives td false ++ "\n" ++ decl ++ impls (toObj inner s!"self.{acc}") mk
   | .enum ctors =>
-    let variants := ctors.toList.zipIdx.map fun (c, i) => s!"    {c} = {i},\n"
+    let variants := ctors.toList.zipIdx.map fun (c, i) => td.variants[i]!.doc ++ s!"    {c} = {i},\n"
     let arms := ctors.toList.zipIdx.map fun (c, i) => s!"            {i} => {r}::{c},\n"
     doc ++ derives td true ++ "\n" ++ s!"pub enum {r} \{\n" ++ String.join variants ++ "}\n" ++
       s!"impl {r} \{\n    #[doc(hidden)]\n    pub fn from_lean_tag(tag: u32) -> Self \{\n        match tag \{\n" ++ String.join arms ++
       "            _ => unreachable!(),\n        }\n    }\n}\n" ++
       impls "rt::lean_box(self as usize)" s!"{r}::from_lean_tag(rt::lean_unbox(o) as u32)"
   | .sum vs =>
-    let variants := vs.toList.map fun v =>
+    let view := if td.hasProof then r ++ "View" else r
+    let variants := vs.toList.map fun v => v.doc ++
       if v.fields.isEmpty then s!"    {v.name},\n" else s!"    {v.name}{fieldDecls v false},\n"
-    let toArms := vs.toList.map fun v => s!"            {fieldPattern s!"{r}::{v.name}" v} => {buildCtor types v},\n"
-    let fromArms := vs.toList.map fun v => s!"            {v.info.cidx} => {readCtor types s!"{r}::{v.name}" v},\n"
-    doc ++ derives td false ++ "\n" ++ s!"pub enum {r} \{\n" ++ String.join variants ++ "}\n" ++
-      impls ("match self {\n" ++ String.join toArms ++ "        }")
-        ("match rt::lean_obj_tag(o) {\n" ++ String.join fromArms ++ "            _ => unreachable!(),\n        }")
+    let toArms := vs.toList.map fun v =>
+      let value := if td.trivial then toObj v.fields[0]!.desc "f0" else buildCtor types v
+      s!"            {fieldPattern s!"{view}::{v.name}" v} => {value},\n"
+    let fromArms := vs.toList.map fun v => s!"            {v.info.cidx} => {readCtor types s!"{view}::{v.name}" v},\n"
+    let read := "match rt::lean_obj_tag(o) {\n" ++ String.join fromArms ++ "            _ => unreachable!(),\n        }"
+    let read := if td.trivial then
+        let v := vs[0]!
+        let f := v.fields[0]!
+        let x := fromObj f.desc "o"
+        if f.name.isEmpty then s!"{view}::{v.name}({x})" else s!"{view}::{v.name} \{ {f.name}: {x} }"
+      else read
+    let wrapper := if td.hasProof then
+      s!"{derives td false}\npub struct {r}({view});\nimpl {r} \{ pub fn view(&self) -> &{view} \{ &self.0 } }\n"
+      else ""
+    doc ++ wrapper ++ derives td false ++ "\n" ++ s!"pub enum {view} \{\n" ++ String.join variants ++ "}\n" ++
+      impls ((if td.hasProof then "match self.0 {\n" else "match self {\n") ++ String.join toArms ++ "        }")
+        (if td.hasProof then s!"Self({read})" else read)
 
 /-! ## Signatures -/
 
@@ -548,7 +619,7 @@ structure PublicSig where
   /-- Per IR parameter. -/
   params : Array ParamKind
   result : Desc
-  /-- `IO`: `EST.Out IO.Error`; `BaseIO`: `EST.Out Empty` with `io = false`. -/
+  /-- Only EST.Out wraps a value in a success or error constructor. -/
   est : Bool
   io : Bool
   /-- Functions instance arguments call. -/
@@ -577,6 +648,7 @@ def publicSig (name : Name) (ps : Array Param) : MarshalM PublicSig := do
   Leanfran.Marshal.withSignature name ps.size fun sig => do
     let xs := sig.binders
     let body := sig.reduced
+    let baseIO := body.getAppFn.constName? == some `ST.Out && body.getAppArgs[0]!.constName? == some ``IO.RealWorld
     let est := body.getAppFn.constName? == some `EST.Out
     let errTy := if est then body.getAppArgs[0]!.constName? else none
     if est && errTy != some ``IO.Error && errTy != some ``Empty then
@@ -588,7 +660,7 @@ def publicSig (name : Name) (ps : Array Param) : MarshalM PublicSig := do
       let x := xs[i]
       let p := ps[i]!
       let ldecl ← x.fvarId!.getDecl
-      if est && i + 1 == xs.size then params := params.push .world; continue
+      if (est || baseIO) && i + 1 == xs.size then params := params.push .world; continue
       if ← isProp ldecl.type then throwError "takes a proof argument `{ldecl.userName}`"
       if p.ty.isErased then params := params.push .erased; continue
       if ldecl.binderInfo.isInstImplicit then
@@ -607,7 +679,7 @@ def publicSig (name : Name) (ps : Array Param) : MarshalM PublicSig := do
         nm := s!"{base}_{k}"; k := k + 1
       used := used.insert nm
       params := params.push (.value nm d)
-    let result ← if est then descOf body.getAppArgs[2]! else descOf body
+    let result ← if est then descOf body.getAppArgs[2]! else if baseIO then descOf body.getAppArgs[1]! else descOf sig.result
     return { params, result, est, io := errTy == some ``IO.Error, instFns }
 
 /-! ## Public functions -/
@@ -648,7 +720,7 @@ def releaseArg (i : Nat) : String :=
   transferArg i ++ s!" rt::lean_dec(__a{i});"
 
 def emitPublic (types : Std.HashMap String TypeDef) (decls : Std.HashMap Name Decl) (facade : String)
-    (f : PublicFn) : Except String String := do
+    (f : PublicFn) (internal := false) : Except String String := do
   let some d := decls[f.target]? | throw s!"function was not collected: {f.target}"
   let ps := d.params
   let mut sigParams := #[]
@@ -700,26 +772,127 @@ def emitPublic (types : Std.HashMap String TypeDef) (decls : Std.HashMap Name De
     else
       s!"let __r: Obj = {call};\n        __frame.own(__r, 1);\n        {String.join (decs.toList.map (· ++ " "))}let __v = {fromObj f.sig.result "__r"};\n        __frame.transfer(__r);\n        rt::lean_dec(__r);\n        __v"
   let stmtStr := String.join ((stmts ++ transfers).toList.map (s!"        " ++ · ++ "\n"))
-  return s!"#[doc = {quoteString f.doc}]\n#[{facade}::exported({quoteString (toString f.lean)})]\npub fn {f.rust}({", ".intercalate sigParams.toList}) -> {retTy} \{\n    unsafe \{\n{stmtStr}        {body}\n    }\n}\n"
+  let visibility := if internal then "" else s!"#[doc = {quoteString f.doc}]\n#[{facade}::exported({quoteString (toString f.lean)})]\npub "
+  return s!"{visibility}fn {f.rust}({", ".intercalate sigParams.toList}) -> {retTy} \{\n    unsafe \{\n{stmtStr}        {body}\n    }\n}\n"
+
+def construct (path : String) (v : Variant) (args : List String) : String :=
+  if v.fields.isEmpty then path
+  else if v.fields[0]!.name.isEmpty then path ++ "(" ++ ", ".intercalate args ++ ")"
+  else path ++ " { " ++ ", ".intercalate ((v.fields.toList.zip args).map fun (f, a) => s!"{f.name}: {a}") ++ " }"
+
+private def constructorMethod (td : TypeDef) (v : Variant) : String :=
+  if td.record then "new" else if rustFieldName v.key == "view" then "new_view" else rustFieldName v.key
+
+def validator (types : Std.HashMap String TypeDef) (decls : Std.HashMap Name Decl)
+    (td : TypeDef) : Except String String := do
+  let r := td.rust
+  let mut code := ""
+  let mut methods := ""
+  for v in td.variants do
+    let fields := v.fields.toList.zipIdx
+    let args := fields.map fun (_, i) => fieldBinder i
+    let params := fields.map fun (f, i) => s!"f{i}: {f.desc.rustType}"
+    let mut checks := ""
+    for (field, i) in fields do
+      if let .fin n := field.desc then
+        checks := checks ++ s!"        if f{i} >= {n} \{ return Err(rt::ValidationError(\"Fin out of range\")); }\n"
+    for inv in v.invariants do
+      let name := "__check_" ++ fnName inv.decider
+      let ps := inv.args.map fun i => ParamKind.value (fieldBinder i) v.fields[i]!.desc
+      let sig : PublicSig := { params := ps, result := .prim "bool", est := false, io := false, instFns := #[] }
+      let f : PublicFn := { lean := inv.decider, target := inv.decider, rust := name, sig, doc := "" }
+      code := code ++ (← emitPublic types decls "" f true)
+      let vals := inv.args.toList.map fun i => s!"f{i}.clone()"
+      let error := quoteString s!"{td.lean}.{inv.field}: {inv.prop}"
+      checks := checks ++ s!"        if !{name}({", ".intercalate vals}) \{ return Err(rt::ValidationError({error})); }\n"
+    let method := constructorMethod td v
+    let value := if td.record && v.fields.isEmpty then "Self(())" else if td.record then construct "Self" v args else s!"Self({construct (r ++ "View::" ++ v.name) v args})"
+    methods := methods ++ s!"    pub fn {method}({", ".intercalate params}) -> Result<Self, rt::ValidationError> \{\n{checks}        Ok({value})\n    }\n"
+    if td.record then
+      for (f, i) in fields do
+        let acc := if f.name.isEmpty then toString i else f.name
+        let getter := if f.name.isEmpty then s!"field_{i}" else if f.name == "new" then "get_new" else f.name
+        methods := methods ++ f.doc ++ s!"    pub fn {getter}(&self) -> &{f.desc.rustType} \{ &self.{acc} }\n"
+      if v.fields.size == 1 then
+        let t := v.fields[0]!.desc.rustType
+        code := code ++ s!"impl std::convert::TryFrom<{t}> for {r} \{ type Error = rt::ValidationError; fn try_from(value: {t}) -> Result<Self, Self::Error> \{ Self::new(value) } }\n"
+  return code ++ s!"impl {r} \{\n{methods}}\n"
+
+private def fieldSchema (f : Field) : String := Id.run do
+  let mut schema := s!"<{f.desc.rustType} as rt::LeanJson>::schema(defs)"
+  if let .fin n := f.desc then
+    schema := s!"rt::json::bounded({schema}, \"exclusiveMaximum\", \"{n}\")"
+  for (key, n) in f.bounds do
+    schema := s!"rt::json::bounded({schema}, {quoteString key}, \"{n}\")"
+  return schema
+
+private def decodeField (f : Field) (x : String) : String :=
+  let val := s!"<{f.desc.rustType} as rt::LeanJson>::decode({x})?"
+  match f.desc with
+  | .fin n => s!"\{ let i = {val}; if i >= {n} \{ return Err(rt::JsonError(\"Fin out of range\")); } i }"
+  | _ => val
+
+def emitJson (td : TypeDef) : String := Id.run do
+  let r := td.rust
+  let mut enc := ""
+  let mut dec := ""
+  let mut schemas := #[]
+  let wrapped := td.hasProof && !td.record
+  let view := if wrapped then r ++ "View" else "Self"
+  for v in td.variants do
+    let path := match td.kind with
+      | .enum _ | .sum _ => view ++ "::" ++ v.name
+      | _ => "Self"
+    let fields := v.fields.toList.zipIdx
+    let tag := quoteString v.key
+    let positional := td.subtype || v.fields.any fun f => f.name.isEmpty
+    let single := positional && fields.length == 1
+    let nullary := !td.record && fields.isEmpty
+    let payload (schema : Bool) := Id.run do
+      let values := fields.map fun (f, i) =>
+        let x := if schema then fieldSchema f else s!"rt::LeanJson::encode(f{i})"
+        if positional then x else s!"({quoteString f.key}, {x})"
+      let args := ", ".intercalate values
+      if single then return args
+      if positional then return if schema then s!"rt::json::tuple(vec![{args}])" else s!"J::Array(vec![{args}])"
+      return if schema then s!"rt::json::record([{args}])" else s!"J::object([{args}])"
+    let value := if td.record then payload false else if nullary then s!"J::Text({tag}.into())"
+      else s!"J::object([({tag}, {payload false})])"
+    let schema := if td.record then payload true else if nullary then s!"J::object([(\"const\", J::Text({tag}.into()))])"
+      else s!"rt::json::record([({tag}, {payload true})])"
+    schemas := schemas.push schema
+    let pattern := if v.fields.isEmpty && path == "Self" then "Self { .. }" else fieldPattern path v
+    enc := enc ++ s!"            {pattern} => {value},\n"
+    let keys := ", ".intercalate (fields.map fun (f, _) => quoteString f.key)
+    let names := ", ".intercalate (fields.map fun (_, i) => fieldBinder i)
+    let unpack := if nullary then "" else if single then "let f0 = v; "
+      else if positional then s!"let [{names}] = v.tuple()?; " else s!"let [{names}] = v.fields([{keys}])?; "
+    let args := fields.map fun (f, i) => decodeField f (fieldBinder i)
+    let method := constructorMethod td v
+    let make := if td.hasProof then s!"Self::{method}({", ".intercalate args})?"
+      else if path == "Self" && fields.isEmpty then "Self {}" else construct path v args
+    let body := unpack ++ s!"Ok({make})"
+    dec := dec ++ if td.record then body else s!"            ({tag}, {if nullary then "None" else "Some(v)"}) => \{ {body} },\n"
+  if !td.record then
+    dec := "match v.tag()? {\n" ++ dec ++ "            _ => Err(rt::JsonError(\"unknown constructor\")),\n        }"
+  let schema := if td.record then schemas[0]! else s!"J::object([(\"oneOf\", J::Array(vec![{", ".intercalate schemas.toList}]))])"
+  let target := if wrapped then "self.view()" else "self"
+  return s!"impl rt::LeanJson for {r} \{
+    fn encode(&self) -> rt::json::Value \{
+        #[allow(unused_imports)] use rt::json::Value as J;
+        match {target} \{
+{enc}        }
+    }
+    fn decode(v: &rt::json::Value) -> Result<Self, rt::JsonError> \{
+        {dec}
+    }
+    fn schema(defs: &mut rt::json::Definitions) -> rt::json::Value \{
+        #[allow(unused_imports)] use rt::json::Value as J;
+        rt::json::reference::<Self>(defs, |defs| \{ let _ = &defs; {schema} })
+    }
+}\n"
 
 /-! ## Functions on handles -/
-
-def typeUsesProof (types : Std.HashMap String TypeDef) (d : Desc) : Option String := Id.run do
-  let mut seen : Std.HashSet String := {}
-  let mut stack := d.named?
-  while !stack.isEmpty do
-    let r := stack.back!
-    stack := stack.pop
-    if seen.contains r then continue
-    seen := seen.insert r
-    let some td := types[r]? | continue
-    if td.hasProof then return some td.lean
-    match td.kind with
-    | .struct v => for f in v.fields do stack := stack ++ f.desc.named?
-    | .newtype _ inner => stack := stack ++ inner.named?
-    | .sum vs => for v in vs do for f in v.fields do stack := stack ++ f.desc.named?
-    | .enum _ => pure ()
-  return none
 
 /-- The trait implementations that let a handle (`rt::Lean`) hold the generated type `td`. -/
 def emitReprImpl (td : TypeDef) : String :=
@@ -727,22 +900,12 @@ def emitReprImpl (td : TypeDef) : String :=
   s!"unsafe impl rt::LeanRepr for {r} \{\n    type Value = {r};\n    unsafe fn to_obj(value: {r}) -> Obj \{\n        rt::ToLean::to_lean(value)\n    }\n    unsafe fn from_obj(o: Obj) -> {r} \{\n        <{r} as rt::FromLean>::from_lean(o)\n    }\n}\n" ++
   s!"unsafe impl rt::IntoLean<{r}> for {r} \{\n    unsafe fn into_obj(self) -> Obj \{\n        rt::ToLean::to_lean(self)\n    }\n}\n"
 
-/-- Rust expression of IR type `ty` (a scalar) for the borrowed boxed object `o`. -/
-def unboxExpr (ty : IRType) (o : String) : String :=
-  match ty with
-  | .usize => s!"rt::lean_unbox_usize({o})"
-  | .uint32 => s!"rt::lean_unbox_uint32({o})"
-  | .uint64 => s!"rt::lean_unbox_uint64({o})"
-  | .float => s!"rt::lean_unbox_float({o})"
-  | .float32 => s!"rt::lean_unbox_float32({o})"
-  | t => s!"rt::lean_unbox({o}) as {rsType t}"
-
 /-- The public function `f` on handles: arguments are Rust values or handles, the result is a
     handle. `none` when `f` is an `IO` action or uses a type a handle cannot hold. -/
-def emitHandle (types : Std.HashMap String TypeDef) (decls : Std.HashMap Name Decl) (f : PublicFn)
+def emitHandle (decls : Std.HashMap Name Decl) (f : PublicFn)
     (handle : String := "Lean") : Except String (Option String) := do
   let some d := decls[f.target]? | throw s!"function was not collected: {f.target}"
-  if f.sig.est || (typeUsesProof types f.sig.result).isSome then return none
+  if f.sig.params.any (fun p => match p with | .world => true | _ => false) then return none
   let some resTy := f.sig.result.leanType? | return none
   let ps := d.params
   let mut sigParams := #[]
@@ -896,7 +1059,8 @@ def emitPublicRust (facade : String) (f : PublicFn) (c : RustCallee) : Except St
     if d == .prim "String" then some s!"let {mutKw}{nm}: String = {nm}.as_ref().to_string();"
     else if m == "&mut" then some s!"let mut {nm} = {nm};" else none
   let stmtStr := String.join (stmts.toList.map (s!"    " ++ · ++ "\n"))
-  return s!"#[doc = {quoteString f.doc}]\n#[{facade}::exported({quoteString (toString f.lean)})]\npub fn {f.rust}({", ".intercalate sigParams.toList}) -> {f.sig.result.rustType} \{\n{stmtStr}    {rustCall c (vals.map (·.1))}\n}\n"
+  let visibility := s!"#[doc = {quoteString f.doc}]\n#[{facade}::exported({quoteString (toString f.lean)})]\npub "
+  return s!"{visibility}fn {f.rust}({", ".intercalate sigParams.toList}) -> {f.sig.result.rustType} \{\n{stmtStr}    {rustCall c (vals.map Prod.fst)}\n}\n"
 
 /-- A call of the compiled function `d` with the values `vals` for its relevant parameters, an
     owned result. Owned values passed to a borrowed parameter are released after the call. -/
@@ -978,17 +1142,18 @@ def genericSig (name : Name) : MarshalM (Array Name × Array Desc × Desc × Boo
         names := names.push (← x.fvarId!.getUserName)
     withReader (fun c => { c with typeVars := vars }) do
       let body ← whnfR body
+      let baseIO := body.getAppFn.constName? == some `ST.Out && body.getAppArgs[0]!.constName? == some ``IO.RealWorld
       let est := body.getAppFn.constName? == some `EST.Out
       let errTy := if est then body.getAppArgs[0]!.constName? else none
       let mut params := #[]
       for h : i in [0:xs.size] do
         let x := xs[i]
-        if est && i + 1 == xs.size then continue
+        if (est || baseIO) && i + 1 == xs.size then continue
         let ldecl ← x.fvarId!.getDecl
         if vars.contains x.fvarId! || ldecl.binderInfo.isInstImplicit then continue
         if ← isProp ldecl.type then throwError "takes a proof argument `{ldecl.userName}`"
         params := params.push (← descOf ldecl.type)
-      let result ← if est then descOf body.getAppArgs[2]! else descOf body
+      let result ← if est then descOf body.getAppArgs[2]! else if baseIO then descOf body.getAppArgs[1]! else descOf body
       return (names, params, result, errTy == some ``IO.Error)
 
 def GenericInst.typesString (i : GenericInst) : String :=
@@ -1139,19 +1304,13 @@ def generate (roots : Array Name) (strip : Name) (typePaths : Array (Name × Str
           set saved
           fns := fns.push (.error { name := r, reason := ← e.toMessageData.toString })
       return (fns, gens, skipped) : MarshalM _).run cfg |>.run {}
-  let types0 := st.types.foldl (fun m td => m.insert td.rust td) shared.defs
   let mut publics : Array PublicFn := #[]
   let mut skipped := skipped
   for f in fns do
     match f with
     | .error s => skipped := skipped.push s
     | .ok f =>
-      let argProof := f.sig.params.findSome? fun
-        | .value _ d => typeUsesProof types0 d
-        | _ => none
-      match argProof with
-      | some l => skipped := skipped.push { name := f.lean, reason := s!"argument type `{l}` has proof fields" }
-      | none => publics := publics.push f
+      publics := publics.push f
   let mut generics : Array GenericFn := #[]
   for g in gens do
     match g with
@@ -1189,9 +1348,12 @@ def generate (roots : Array Name) (strip : Name) (typePaths : Array (Name × Str
     if let some o := names[rust]? then
       return .error s!"Rust name `{rust}` is used by both {o} and {lean}"
     names := names.insert rust lean
+  let deciders := st.types.flatMap fun td =>
+    if td.external then #[] else td.variants.flatMap fun v => v.invariants.map Invariant.decider
+  let env ← getEnv
   let aeneas := if env.contains resultOk then #[resultOk, resultMatch, resultFail] else #[]
   let extra := publics.foldl (fun acc f => acc ++ f.sig.instFns) #[] ++
-    (if publics.any (·.sig.io) then #[``IO.Error.toString] else #[]) ++ aeneas
+    (if publics.any (fun f => f.sig.io) then #[``IO.Error.toString] else #[]) ++ aeneas ++ deciders
   match generateInternal env subst (publics.map (·.lean) ++ extra) with
   | .error e => return .error e
   | .ok o =>
@@ -1232,7 +1394,11 @@ def generate (roots : Array Name) (strip : Name) (typePaths : Array (Name × Str
     for td in st.types do
       unless td.external do
         items := items ++ emitTypeDef types td
-        if (typeUsesProof types (.named td.rust)).isNone then items := items ++ emitReprImpl td
+        if td.hasProof then
+          match validator types declMap td with
+          | .ok code => items := items ++ code
+          | .error e => return .error e
+        items := items ++ emitReprImpl td ++ emitJson td
         items := items ++ "\n"
     let mut handles := ""
     let mut locals := ""
@@ -1241,21 +1407,22 @@ def generate (roots : Array Name) (strip : Name) (typePaths : Array (Name × Str
         | some c => emitPublicRust facade f c
         | none => emitPublic types declMap facade f
       match res with
-      | .ok s => items := items ++ s ++ "\n"
+      | .ok s => items := items ++ (← docLines env f.lean) ++ s ++ "\n"
       | .error e => return .error e
-      match emitHandle types declMap f with
+      match emitHandle declMap f with
       | .ok (some s) => handles := handles ++ s
       | .ok none => pure ()
       | .error e => return .error e
-      match emitHandle types declMap f "Local" with
+      match emitHandle declMap f "Local" with
       | .ok (some s) => locals := locals ++ s
       | .ok none => pure ()
       | .error e => return .error e
     unless handles.isEmpty do
       items := items ++ "#[doc = \"The public functions on handles: an argument is a Rust value or a handle (`&Lean<L>`, `Lean<L>`, `&Local<L>`, `Local<L>`), and the result is a `Lean<L>` that keeps the Lean value without converting it and can be shared between threads.\"]\n#[allow(unused_imports, clippy::all)]\npub mod lean {\n    use super::*;\n" ++ handles ++ "}\n\n"
       items := items ++ "#[doc = \"The public functions on handles of one thread: like the module `lean`, with a `Local<L>` as the result. A value whose only handle is passed by value is updated in place.\"]\n#[allow(unused_imports, clippy::all)]\npub mod local {\n    use super::*;\n" ++ locals ++ "}\n\n"
+    let documented ← generics.toList.mapM fun g => return (← docLines env g.lean) ++ emitGenericFn facade g ++ "\n"
     let genericItems := if generics.isEmpty then "" else
-      String.join (generics.toList.map fun g => emitGenericFn facade g ++ "\n") ++ emitInstModule generics ++ "\n"
+      String.join documented ++ emitInstModule generics ++ "\n"
     items := items ++ genericItems
     let mut specMod := "#[doc(hidden)]\n#[allow(unused_imports)]\npub mod __leanfran_spec {\n    pub use super::*;\n"
     for f in copies do

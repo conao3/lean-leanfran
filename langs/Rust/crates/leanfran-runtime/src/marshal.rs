@@ -545,3 +545,17 @@ pub unsafe fn io_error_to_std(e: Obj, msg: Obj) -> std::io::Error {
     };
     std::io::Error::new(kind, text)
 }
+
+impl ToLean for Vec<u8> {
+    unsafe fn to_lean(self) -> Obj {
+        let obj = lean_alloc_sarray(1, self.len(), self.len());
+        core::ptr::copy_nonoverlapping(self.as_ptr(), lean_sarray_cptr(obj), self.len());
+        obj
+    }
+}
+
+impl FromLean for Vec<u8> {
+    unsafe fn from_lean(obj: Obj) -> Self {
+        sarray_bytes(obj).to_vec()
+    }
+}
