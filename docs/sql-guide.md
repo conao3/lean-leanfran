@@ -2,8 +2,8 @@
 
 [leanfran](../README.md) | [SQL quick start](../langs/SQL/README.md) | [SQL development](sql-development.md)
 
-Compile pure Lean functions on scalar values into PostgreSQL functions, or into
-SQLite expressions and `CHECK` constraints. Prove properties of a rule in Lean,
+Compile pure Lean functions into expressions and `CHECK` constraints for
+PostgreSQL and SQLite, or into PostgreSQL functions. Prove a rule in Lean,
 then let the database run the same definition in constraints, generated columns
 and queries. The generated SQL needs no extension and no runtime.
 
@@ -141,10 +141,12 @@ Each dialect has its own modes:
 | Dialect | Mode | Output | Definitions in a file |
 | --- | --- | --- | --- |
 | `postgresql` | `function` (default) | `CREATE OR REPLACE FUNCTION` statements | One or more |
+| `postgresql` | `expr` | An expression in parentheses | One |
+| `postgresql` | `check` | `CHECK ((<expression>) IS TRUE)` for a `Bool` result | One |
 | `sqlite` | `expr` (default) | An expression in parentheses | One |
 | `sqlite` | `check` | A `CHECK` constraint of a definition with the result `Bool` | One |
 
-For SQLite, name the definition with `--roots` when the module has several
+For `expr` or `check`, name the definition with `--roots` when the module has several
 public definitions, or write several files with `--batch`:
 
 ```json
@@ -161,7 +163,9 @@ and `mode`. Two jobs cannot have the same `output_file`.
 The JSON summary has the object `data` with `dialect`, `mode`, `generator` and
 `functions`. A function has its Lean name in `lean`, its SQL name in `name`, the
 types and nullability of `params` and `result`, and the size of its expression
-in `nodes` and `depth`.
+in `nodes` and `depth`. `bytes` counts the UTF-8 bytes of the final SQL for
+that definition, including the wrapper and excluding file headers, comments,
+the search path query and the trailing newline.
 
 | Exit code | Meaning |
 | --- | --- |
@@ -184,7 +188,14 @@ A parameter or a result has one of these types:
 | `Int32` | `integer` | `INTEGER` | The range of `Int32` |
 | `Int64` | `bigint` | `INTEGER` | Every integer |
 | `String` | `text` | `TEXT` | Text without U+0000 |
+| Enumeration | `text` | `TEXT` | The exact constructor name without its namespace |
 | `Option` of one of these | The same type, with `NULL` for `none` | The same type, with `NULL` for `none` | As above, and `NULL` |
+
+An enumeration is an inductive type with no parameters or indices and 1 to 100
+constructors without fields. `Unit` and `PUnit` remain unsupported. Names
+must contain no U+0000. For example,
+`Color.red` maps to `'red'`. An `IN` guard uses `pg_catalog."C"` or `BINARY` to
+reject unknown names even under a case-insensitive column collation.
 
 A parameter can also be a structure of these types or of other such structures.
 Each field becomes one SQL parameter with the name `<param>_<field>`, in the
@@ -204,7 +215,7 @@ field.
 The result is `NULL` when the value of any parameter is outside its type, also
 when the function does not use the parameter:
 
-- in PostgreSQL, `NULL` for a parameter that is not an `Option`;
+- in both databases, an unknown enumeration name or `NULL` for a required parameter;
 - in SQLite, also a value of another storage class, an integer outside the range,
   or a text with U+0000.
 
@@ -244,8 +255,10 @@ long as the generator can evaluate them:
 - `Int` and `Nat` inside a definition, with the same operations,
   `Int.tdiv`, `Int.tmod`, `Int.toNat` and `Int.natAbs`. They do not overflow; the
   generator computes the range of each value and picks an SQL type that holds it.
-- `String`: literals, `==`, `<`, `≤`, `++`, `length`, `utf8ByteSize` and
-  `isEmpty`. Comparisons use the order of code points, whatever the collation of
+- `String`: literals, `==`, `<`, `≤`, `++`, `length`, `utf8ByteSize`, `isEmpty`
+  and `startsWith` with a `String` pattern. The prefix comparison uses character
+  length and a substring. An empty prefix matches every string. `%` and `_`
+  are literal characters. Comparisons use the order of code points, whatever the collation of
   the database is.
 - `Option`, `Except`, tuples, structures and inductive types without recursion
   inside a definition.
@@ -281,12 +294,12 @@ leanfran: Scale: Scale.double: the type `Nat` is not a boundary type: it has arb
 | `Nat`, `Int`, `Int8` and `UInt8` to `UInt32` as a parameter or a result | `Int16`, `Int32` or `Int64`, and convert inside the definition |
 | `UInt64`, `USize`, `ISize`, `Float`, `Float32`, `Char`, `BitVec` | `Int64` or `String` |
 | `Array`, `List` or a function as a parameter or a result, `IO`, type parameters, instance parameters and proofs | Scalars or a structure |
-| An inductive type with several constructors as a parameter or a result | `String` or an integer, with a `match` inside the definition |
+| An inductive type with several constructors and fields as a parameter or a result | `String` or an integer, with a `match` inside the definition |
 | `Option` of an `Option` or of a structure, and a structure as a result | One definition for each value |
 | A proposition as a result | `decide`, which gives a `Bool` |
 | Negative literal patterns on a fixed-width type | `match x.toInt with` |
 | Bitwise operations and shifts | `/`, `%` and `*` by powers of 2 |
-| `startsWith`, `toUpper`, positions, characters and other `String` functions, and `toString` of a number | Comparisons, `++` and `length` |
+| `toUpper`, positions, characters and other `String` functions, and `toString` of a number | Comparisons, `++` and `length` |
 | Loops and recursion whose bounds depend on a parameter, `partial` functions | A constant bound |
 | `panic!`, library functions that may panic such as `Option.get!`, `sorry`, `unsafe`, axioms other than `propext`, `Quot.sound` and `Classical.choice`, which a proof may use, and thus `native_decide` | A total definition |
 | `extern`, `implemented_by` and `csimp` replacements of your own functions, also with `@[local csimp]` | The plain definition |
@@ -314,7 +327,11 @@ setting names it at another position. The operators in the file, such as `+` and
 `=`, then resolve to the built-in ones. PostgreSQL resolves the body when it
 creates the function, so a later `search_path` does not change it.
 
-The first statement of the file checks this. With another schema before
+For `expr` and `check`, use columns with the parameter names and types. Set the
+search path as above when embedding the fragment. These modes omit the path
+check. The `IS TRUE` in `check` rejects both false and `NULL`.
+
+In `function` mode the first statement checks the path. With another schema before
 `pg_catalog` it stops with an error that names the schema:
 
 ```
@@ -407,8 +424,9 @@ evaluates the sample orders with Lean's C backend, and compares the files in
   error of the database.
 - SQL text has no U+0000. PostgreSQL does not store it, and a literal with it is
   rejected.
-- An expression has at most 4096 nodes, 200 levels and 65536 bytes, and a
-  function has at most 100 SQL parameters. SQL expressions do not share values:
+- An expression has at most 4096 nodes, 200 levels and 65536 UTF-8 bytes.
+  The complete SQL statement also has a 65536-byte limit. A function has at most
+  100 SQL parameters. SQL expressions do not share values:
   a `let` that is used several times is written several times. Split a definition
   that exceeds a limit.
 - Recursion is unrolled up to 1024 nested calls, and an exponent is at most 1024,

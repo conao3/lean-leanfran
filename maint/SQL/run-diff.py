@@ -59,7 +59,10 @@ def run_psql(sql_text):
 
 
 def run_leanfran(cli, sql_dir, args):
-    cmd = ["lake", "-d", sql_dir, "env", cli, "--lang", "sql"] + args
+    cmd = ["lake", "-d", sql_dir, "env", cli]
+    if os.path.basename(cli) != "leanfran-sql-dev":
+        cmd += ["--lang", "sql"]
+    cmd += args
     res = subprocess.run(cmd, check=False, text=True, capture_output=True)
     if res.returncode != 0:
         sys.stderr.write(
@@ -112,6 +115,38 @@ def pg_version():
     return ver
 
 
+def fragments(cli, sql_dir, oracle, funcs, td, dialect):
+    jobs = []
+    paths = {"expr": {}, "check": {}}
+    for f in funcs:
+        modes = ["expr"]
+        if f["result"]["postgresql"] == "boolean" and not f["result"]["nullable"]:
+            modes.append("check")
+        for mode in modes:
+            path = os.path.join(td, f"{f['name']}.{mode}.sql")
+            paths[mode][f["name"]] = path
+            jobs.append({
+                "module": oracle["module"],
+                "namespace": oracle["namespace"],
+                "roots": [f["lean"]],
+                "dialect": dialect,
+                "mode": mode,
+                "output_file": path,
+            })
+    batch = os.path.join(td, "batch.json")
+    with open(batch, "w", encoding="utf-8") as fh:
+        json.dump(jobs, fh)
+    summary = json.loads(run_leanfran(cli, sql_dir, ["module", "generate", "--batch", batch]))
+    assert len(summary) == len(jobs)
+    names = {}
+    for job, item in zip(jobs, summary):
+        info, = item["data"]["functions"]
+        body = extract_sql_body(job["output_file"])
+        assert info["bytes"] == len(body.encode("utf-8"))
+        names[info["name"]] = [p["name"] for p in info["params"]]
+    return paths["expr"], paths["check"], names
+
+
 def test_postgres(cli, sql_dir, oracle):
     ver = pg_version()
     funcs = [f for f in oracle["functions"] if "postgresql" in f["dialects"]]
@@ -141,6 +176,8 @@ def test_postgres(cli, sql_dir, oracle):
         with open(out_sql, "r", encoding="utf-8") as fh:
             ddl = fh.read()
         run_psql(ddl)
+        expr_paths, check_paths, param_names = fragments(cli, sql_dir, oracle, funcs, td, "postgresql")
+        checked = 0
 
         total_table = 0
         total_lit = 0
@@ -174,8 +211,37 @@ def test_postgres(cli, sql_dir, oracle):
             lines.append(
                 f"SELECT rid, pg_typeof({call_expr}), {pg_val_encode(call_expr, res_ty)} FROM {tbl} ORDER BY rid;"
             )
+            for i, name in enumerate(param_names[fn]):
+                lines.append(f'ALTER TABLE {tbl} RENAME COLUMN p{i} TO "{name}";')
+            expr = extract_sql_body(expr_paths[fn])
+            lines.append(
+                f"SELECT rid, pg_typeof({expr}), {pg_val_encode(expr, res_ty)} FROM {tbl} ORDER BY rid;"
+            )
+            if fn in check_paths:
+                constraint = extract_sql_body(check_paths[fn])
+                lines.append(f"""
+                    CREATE TEMP TABLE accepted (LIKE {tbl}, {constraint});
+                    DO $$
+                    DECLARE r {tbl}%ROWTYPE;
+                    BEGIN
+                      FOR r IN SELECT * FROM {tbl} LOOP
+                        BEGIN
+                          INSERT INTO accepted SELECT r.*;
+                        EXCEPTION WHEN check_violation THEN NULL;
+                        END;
+                      END LOOP;
+                    END $$;
+                    SELECT rid FROM accepted ORDER BY rid;
+                """)
+                checked += 1
             out = run_psql("\n".join(lines) + "\n")
             got = [line.split("\t") for line in out.splitlines() if line]
+            n = len(all_rows)
+            assert got[n:2*n] == got[:n], f"PG expr mismatch in {fn}"
+            if fn in check_paths:
+                expected = [[str(i)] for i, row in enumerate(all_rows) if row["expected"].get("bool")]
+                assert got[2*n:] == expected, f"PG CHECK mismatch in {fn}"
+            got = got[:n]
             assert len(got) == len(all_rows), (
                 f"PG row count mismatch in {fn}: {len(got)} vs {len(all_rows)}"
             )
@@ -315,17 +381,18 @@ def test_postgres(cli, sql_dir, oracle):
             CREATE COLLATION IF NOT EXISTS leanfran_ci (provider = icu, locale = 'und-u-ks-level2', deterministic = false);
             CREATE TEMP TABLE t_ci (rid int, a text COLLATE leanfran_ci, b text COLLATE leanfran_ci);
             INSERT INTO t_ci VALUES (1, 'abc', 'ABC'), (2, 'a', 'B');
-            SELECT rid, "string_eq"(a, b), "string_lt"(a, b) FROM t_ci ORDER BY rid;
+            SELECT rid, "string_eq"(a, b), "string_lt"(a, b), "string_prefix"(a, b),
+                   "color_red"('RED' COLLATE leanfran_ci) IS NULL FROM t_ci ORDER BY rid;
             """
         )
         ci_rows = [ln.split("\t") for ln in ci_out.splitlines() if ln]
-        assert ci_rows == [["1", "f", "f"], ["2", "f", "f"]], (
+        assert ci_rows == [["1", "f", "f", "f", "t"], ["2", "f", "f", "f", "t"]], (
             f"PG ci collation mismatch: {ci_rows}"
         )
 
         print(
             f"PostgreSQL {ver} L4 diff OK: {len(funcs)} functions "
-            f"(table={total_table}, literal={total_lit}, mixed={total_mixed}, prepare={total_prep}, inlined={inlined}/{len(funcs)})"
+            f"(table={total_table}, literal={total_lit}, mixed={total_mixed}, prepare={total_prep}, expr={len(funcs)}, checks={checked}, inlined={inlined}/{len(funcs)})"
         )
 
 
@@ -399,56 +466,7 @@ def test_sqlite(cli, sql_dir, oracle):
     assert ver.startswith("3."), f"Expected SQLite 3.x, got {ver!r}"
     funcs = [f for f in oracle["functions"] if "sqlite" in f["dialects"]]
     with tempfile.TemporaryDirectory(prefix="lfsql_litediff_") as td:
-        # Generate all SQLite expressions (and CHECK constraints for non-Option Bool functions) in ONE --batch call!
-        jobs = []
-        expr_paths = {}
-        check_paths = {}
-        for f in funcs:
-            ep = os.path.join(td, f"{f['name']}.expr.sql")
-            expr_paths[f["name"]] = ep
-            jobs.append(
-                {
-                    "module": oracle["module"],
-                    "namespace": oracle["namespace"],
-                    "roots": [f["lean"]],
-                    "dialect": "sqlite",
-                    "mode": "expr",
-                    "output_file": ep,
-                }
-            )
-            if (
-                f["result"]["sqlite"] == "INTEGER"
-                and not f["result"]["nullable"]
-                and f["vectors"]
-                and "bool" in f["vectors"][0]["expected"]
-            ):
-                cp = os.path.join(td, f"{f['name']}.check.sql")
-                check_paths[f["name"]] = cp
-                jobs.append(
-                    {
-                        "module": oracle["module"],
-                        "namespace": oracle["namespace"],
-                        "roots": [f["lean"]],
-                        "dialect": "sqlite",
-                        "mode": "check",
-                        "output_file": cp,
-                    }
-                )
-        batch_path = os.path.join(td, "batch.json")
-        with open(batch_path, "w", encoding="utf-8") as fh:
-            json.dump(jobs, fh)
-        summary_raw = run_leanfran(
-            cli, sql_dir, ["module", "generate", "--batch", batch_path]
-        )
-        summary = json.loads(summary_raw)
-        assert len(summary) == len(jobs)
-
-        # Map function name -> param names from summary
-        param_names = {}
-        for item in summary:
-            for fn_info in item["data"]["functions"]:
-                param_names[fn_info["name"]] = [p["name"] for p in fn_info["params"]]
-
+        expr_paths, check_paths, param_names = fragments(cli, sql_dir, oracle, funcs, td, "sqlite")
         db = os.path.join(td, "diff.db")
         total_table = 0
         total_lit = 0
@@ -461,7 +479,7 @@ def test_sqlite(cli, sql_dir, oracle):
             expr_sql = extract_sql_body(expr_paths[fn])
             all_rows = f["vectors"] + f["outside"].get("sqlite", [])
             tbl = f"t_diff_{idx}"
-            cols = ["rid INTEGER"] + [f"[{pn}]" for pn in pnames]
+            cols = ["rid INTEGER"] + [f"[{pn}] COLLATE NOCASE" for pn in pnames]
 
             # Path 1: Table scan (all vectors + outside domain rows)
             lines = [
@@ -559,7 +577,7 @@ def test_sqlite(cli, sql_dir, oracle):
             if fn in check_paths and pnames:
                 chk_sql = extract_sql_body(check_paths[fn])
                 ctbl = f"t_chk_{idx}"
-                ccols = ["[true] INTEGER DEFAULT 0"] + [f"[{pn}]" for pn in pnames]
+                ccols = ["[true] INTEGER DEFAULT 0"] + [f"[{pn}] COLLATE NOCASE" for pn in pnames]
                 cnames = ", ".join(f"[{pn}]" for pn in pnames)
                 run_sqlite3(
                     db,
@@ -597,7 +615,7 @@ def test_sqlite(cli, sql_dir, oracle):
 
         print(
             f"SQLite {ver} L4 diff OK: {len(funcs)} functions "
-            f"(table={total_table}, literal={total_lit}, bind={total_bind}, check={total_check}, batch_jobs={len(jobs)})"
+            f"(table={total_table}, literal={total_lit}, bind={total_bind}, check={total_check}, batch_jobs={len(expr_paths) + len(check_paths)})"
         )
 
 

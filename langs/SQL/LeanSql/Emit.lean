@@ -11,7 +11,7 @@ namespace LeanSql.Emit
 def sqlType (dialect : Dialect) (scalar : BoundaryScalar) : String :=
   match dialect, scalar with
   | .postgresql, scalar => (Lower.pgType scalar).name
-  | .sqlite, .string => "TEXT"
+  | .sqlite, .string | .sqlite, .enumeration .. => "TEXT"
   | .sqlite, _ => "INTEGER"
 
 private def leanType (type : BoundaryType) : String :=
@@ -21,6 +21,7 @@ private def leanType (type : BoundaryType) : String :=
     | .int32 => "Int32"
     | .int64 => "Int64"
     | .string => "String"
+    | .enumeration name _ => name
   if type.nullable then s!"Option {name}" else name
 
 /-- A lowered definition with its parameters. -/
@@ -36,7 +37,7 @@ def Function.json (f : Function) : Json :=
   let result := Json.mkObj [("lean", leanType lowered.result), ("sql", sqlType lowered.dialect lowered.result.scalar),
     ("nullable", lowered.result.nullable)]
   .mkObj [("lean", lowered.leanName), ("name", lowered.sqlName.raw), ("params", .arr params), ("result", result),
-    ("nodes", lowered.nodes), ("depth", lowered.depth)]
+    ("nodes", lowered.nodes), ("depth", lowered.depth), ("bytes", lowered.sql.utf8ByteSize)]
 
 /-- Checks every name that a comment of the file contains. -/
 def checkNames (names : Array Name) : Except String Unit :=
@@ -62,7 +63,7 @@ def searchPathCheck : String :=
 def document (generator : String) (module : Name) (dialect : Dialect) (mode : Mode) (functions : Array Function) :
     Except String String := do
   let header : Leanfran.Header := {lang := "sql", generator, module? := some module.toString}
-  let start := s!"-- {header.text}\n-- dialect: {dialect.name}; mode: {mode.name}\n{if dialect == .postgresql then searchPathCheck else ""}"
+  let start := s!"-- {header.text}\n-- dialect: {dialect.name}; mode: {mode.name}\n{if mode == .function then searchPathCheck else ""}"
   let text := functions.foldl (init := start) fun out f =>
     s!"{out}-- Lean definition: {f.lowered.leanName}\n{f.lowered.sql}\n"
   if let some c := text.toList.find? fun c => c != '\n' && !isPlainChar c then

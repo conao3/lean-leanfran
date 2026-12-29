@@ -140,6 +140,7 @@ private def call (dialect : Dialect) (fn : BuiltinFn) (args : List Value) : Exce
   | .mod, [.int .numeric a, .int .numeric b] =>
     if b == 0 then throw "division by zero" else mkInt .numeric (a.tmod b)
   /- SQLite counts the characters before the first U+0000. -/
+  | .substr, [.text s, .int _ 1, .int _ n] => return .text (s.take n.toNat).toString
   | .charLength, [.text s] => mkInt (if dialect == .sqlite then .bigint else .integer) (s.splitOn "\x00").head!.length
   | .charLength, [.other blob] => match (blob.dropPrefix? "blob ").bind (·.toNat?) with
     | some n => mkInt .bigint n
@@ -186,7 +187,11 @@ partial def eval (ctx : Context) (e : SqlExpr) : Except String Value := do
     | _, _ => throw "strCmp of values that are not strings"
   | .isNull e => return truth ctx.dialect ((← go e) == .null)
   | .isNotNull e => return truth ctx.dialect ((← go e) != .null)
-  | .isOne e => return truth ctx.dialect ((← go e) == .int .bigint 1)
+  | .isOne e => return truth ctx.dialect ((← go e) == truth ctx.dialect true)
+  | .inStrings e labels => match ← go e with
+    | .null => return .null
+    | .text s => return truth ctx.dialect (labels.contains s)
+    | _ => return truth ctx.dialect false
   | .inInts e vals => match ← go e with
     | .null => return .null
     | .int _ n => return truth ctx.dialect (vals.contains n)

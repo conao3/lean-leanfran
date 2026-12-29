@@ -65,13 +65,15 @@ def domainInputs (t : BoundaryType) : List Input :=
   let values : List Input := match t.scalar.bounds?, t.scalar with
     | some iv, _ => (boundaryInts iv.lo iv.hi).map .int
     | none, .bool => [.bool false, .bool true]
+    | none, .enumeration _ labels => labels.map .str
     | none, _ => strings.map .str
   if t.nullable then .null :: values else values
 
-/-- Values that the wrapper turns into NULL. PostgreSQL admits only NULL, because its parameters have types. -/
+/-- Values that the wrapper turns into NULL. An enumeration also rejects unknown labels. -/
 def outsideInputs (dialect : Dialect) (t : BoundaryType) : List Input :=
   let null := if t.nullable then [] else [.null]
-  null ++ match dialect with
+  let unknown := if t.scalar matches .enumeration .. then [Input.str "RED", .str "unknown"] else []
+  null ++ unknown ++ match dialect with
     | .postgresql => []
     | .sqlite => .blob [0x61] :: match t.scalar.bounds?, t.scalar with
       | some _, .int64 => [.str "x", .real "1.5"]
@@ -227,6 +229,7 @@ private def options : List Def :=
 
 private def text : List Def :=
   stringComparisons.map (fun (op, f) => binary s!"string_{op}" .string .bool f) ++ [
+  binary "string_prefix" .string .bool Build.startsWith,
   binary "string_append" .string .string Build.strAppend,
   unary "string_char_length" .string .int64 Build.strCharLen,
   unary "string_octet_length" .string .int64 Build.strByteLen,
@@ -322,7 +325,7 @@ def Val.input : Val → Input
 def sqlType (dialect : Dialect) (scalar : BoundaryScalar) : String :=
   match dialect, scalar with
   | .postgresql, scalar => (Lower.pgType scalar).name
-  | .sqlite, .string => "TEXT"
+  | .sqlite, .string | .sqlite, .enumeration .. => "TEXT"
   | .sqlite, _ => "INTEGER"
 
 private def Case.vectorJson (c : Case) (inputs : Array Input) : Json :=

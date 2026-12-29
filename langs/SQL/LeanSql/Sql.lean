@@ -109,6 +109,7 @@ inductive BuiltinFn where
   | least
   | greatest
   | charLength
+  | substr
   | octetLength
   | typeof
   | instr
@@ -116,6 +117,7 @@ inductive BuiltinFn where
   deriving BEq, DecidableEq, Hashable, Inhabited, Repr
 
 def BuiltinFn.arity : BuiltinFn → Nat
+  | .substr => 3
   | .charLength | .octetLength | .typeof | .chr => 1
   | .div | .mod | .least | .greatest | .instr => 2
 
@@ -124,6 +126,8 @@ def BuiltinFn.render : Dialect → BuiltinFn → Except String String
   | .postgresql, .mod => return "pg_catalog.mod"
   | .postgresql, .least => return "LEAST"
   | .postgresql, .greatest => return "GREATEST"
+  | .postgresql, .substr => return "pg_catalog.substr"
+  | .sqlite, .substr => return "substr"
   | .postgresql, .charLength => return "pg_catalog.char_length"
   | .postgresql, .octetLength => return "pg_catalog.octet_length"
   | .postgresql, .chr => return "pg_catalog.chr"
@@ -151,6 +155,7 @@ inductive SqlExpr where
   | isNull (e : SqlExpr)
   | isNotNull (e : SqlExpr)
   | isOne (e : SqlExpr)
+  | inStrings (e : SqlExpr) (labels : Array String)
   | inInts (e : SqlExpr) (vals : Array Int)
   | coalesce (a b : SqlExpr)
   | nullIf (a b : SqlExpr)
@@ -220,6 +225,7 @@ private partial def measure (limit : Option Nat) (e : SqlExpr) (depth : Nat) (ac
   | .litStr s => return literal acc (strStats s)
   | .cast e _ | .unNot e | .unNeg e | .isNull e | .isNotNull e | .isOne e | .inInts e _ => sub e acc
   | .binOp _ a b | .strCmp _ a b | .coalesce a b | .nullIf a b => sub b (← sub a acc)
+  | .inStrings e labels => labels.foldlM (fun acc s => sub (.litStr s) acc) (← sub e acc)
   | .builtinCall _ args => args.foldlM (fun acc e => sub e acc) acc
   | .caseWhen branches other =>
     let acc ← branches.foldlM (fun acc (c, v) => do sub v (← sub c acc)) acc
@@ -286,8 +292,13 @@ private partial def render (dialect : Dialect) (e : SqlExpr) : Except String Str
   | .isNull e => return s!"(({← go e}) IS NULL)"
   | .isNotNull e => return s!"(({← go e}) IS NOT NULL)"
   | .isOne e =>
-    unless dialect == .sqlite do throw "only SQLite compares a Boolean with IS 1"
+    if dialect == .postgresql then return s!"(({← go e}) IS TRUE)"
     return s!"(({← go e}) IS 1)"
+  | .inStrings e labels =>
+    if labels.isEmpty then throw "an IN list must not be empty"
+    let coll := if dialect == .postgresql then "pg_catalog.\"C\"" else "BINARY"
+    let vals ← labels.toList.mapM fun s => go (.litStr s)
+    return s!"((({← go e}) COLLATE {coll}) IN ({", ".intercalate vals}))"
   | .inInts e vals =>
     if vals.isEmpty then throw "an IN list must not be empty"
     let vals := vals.toList.map fun n => if n < 0 then s!"({n})" else toString n
@@ -309,11 +320,11 @@ where
     | e => return s!"ELSE {← render dialect e} "
 
 /-- Checks that a text has only printable ASCII without the backslash, and newlines. -/
-def checkOutput (text : String) : Except String String := do
+def checkOutput (text : String) (kind : String := "expression") : Except String String := do
   if let some c := text.toList.find? fun c => !(isPlainChar c || c == '\n') then
     throw s!"the generated SQL has the character with the code {c.toNat}"
   if text.utf8ByteSize > maxSqlBytes then
-    throw s!"the SQL expression is {text.utf8ByteSize} bytes (limit: {maxSqlBytes})"
+    throw s!"the SQL {kind} is {text.utf8ByteSize} bytes (limit: {maxSqlBytes})"
   return text
 
 /-- `atLeast` tells that the counting stopped at these numbers. -/
@@ -333,7 +344,7 @@ def renderChecked (dialect : Dialect) (e : SqlExpr) : Except String (String × N
 partial def isText (textCols : List Ident) : SqlExpr → Bool
   | .col id => textCols.contains id
   | .litStr _ | .litNull .text | .cast _ .text | .binOp .concat ..
-  | .builtinCall .typeof _ | .builtinCall .chr _ => true
+  | .builtinCall .substr _ | .builtinCall .typeof _ | .builtinCall .chr _ => true
   | .coalesce a b | .nullIf a b => a.isText textCols || b.isText textCols
   | .caseWhen branches other => other.isText textCols || branches.any (·.2.isText textCols)
   | .builtinCall .least args | .builtinCall .greatest args => args.any (·.isText textCols)
@@ -347,6 +358,7 @@ partial def allStrCmpHaveCollate (e : SqlExpr) (textCols : List Ident := []) : B
   match e with
   | .col _ | .litBool _ | .litInt .. | .litStr _ | .litNull _ => true
   | .cast e _ | .unNot e | .unNeg e | .isNull e | .isNotNull e | .isOne e => go e
+  | .inStrings e _ => go e
   | .inInts e _ => !text e && go e
   | .binOp op a b =>
     let compares := [BinOp.eq, .ne, .lt, .le, .gt, .ge].contains op
@@ -379,9 +391,9 @@ def SqlStmt.renderChecked (dialect : Dialect) (stmt : SqlStmt) : Except String (
       let params := params.toList.map fun (id, ty) => s!"{id.render dialect} {ty.name}"
       pure s!"CREATE OR REPLACE FUNCTION {name.render dialect}({", ".intercalate params}) RETURNS {result.name} \
         LANGUAGE SQL IMMUTABLE PARALLEL SAFE RETURN ({root});"
-    | .sqlite, .expression _ => pure s!"({root})"
-    | .sqlite, .checkConstraint _ => pure s!"CHECK {root}"
+    | _, .expression _ => pure s!"({root})"
+    | _, .checkConstraint _ => pure s!"CHECK {root}"
     | _, _ => throw s!"{dialect.name} has no output of this kind"
-  return (← SqlExpr.checkOutput text, nodes, depth)
+  return (← SqlExpr.checkOutput text "statement", nodes, depth)
 
 end LeanSql

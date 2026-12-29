@@ -150,7 +150,7 @@ def testPrinter : TestM Unit := do
   equal "null" "NULL" (printed .sqlite (.litNull .integer))
   equal "IS 1" "((1) IS 1)" (printed .sqlite (.isOne (.litBool true)))
   equal "IN" "(((-5)) IN (0, 1))" (printed .sqlite (.inInts a #[0, 1]))
-  rejects "IS 1" "only SQLite" (printed .postgresql (.isOne (.litBool true)))
+  equal "IS TRUE" "((TRUE) IS TRUE)" (printed .postgresql (.isOne (.litBool true)))
   rejects "function of the other dialect" "no function" (printed .postgresql (.builtinCall .typeof #[.litNull .text]))
   rejects "cast of the other dialect" "no cast" (printed .sqlite (.cast a .numeric))
   rejects "arity" "arguments" (printed .sqlite (.builtinCall .least #[a]))
@@ -342,6 +342,8 @@ def testBudget : TestM Unit := do
     rejects "4097 nodes" "the SQL expression has at least 4097 nodes (limit: 4096)" ((nots 2 (balanced 11)).renderChecked dialect)
     let overhead := if dialect == .postgresql then 8 else 2
     accepts "65536 bytes" (SqlExpr.renderChecked dialect (.litStr (repeated (maxSqlBytes - overhead))))
+    rejects "statement wrapper" "the SQL statement is 65538 bytes"
+      (SqlStmt.renderChecked dialect (.expression (.litStr (repeated (maxSqlBytes - overhead)))))
     rejects "65537 bytes" "the SQL expression is 65537 bytes (limit: 65536)" (SqlExpr.renderChecked dialect (.litStr (repeated (maxSqlBytes - overhead + 1))))
     let mode : Mode := if dialect == .postgresql then .function else .expr
     let depthOf (steps : Nat) := do return (← costOf dialect mode (← chain steps)).depth
@@ -376,8 +378,8 @@ def testModes : TestM Unit := do
   accepts "PostgreSQL function" (lower .postgresql .function boolean)
   accepts "SQLite expr" (lower .sqlite .expr boolean)
   accepts "SQLite check" (lower .sqlite .check boolean)
-  rejects "PostgreSQL check" "no check mode" (lower .postgresql .check boolean)
-  rejects "PostgreSQL expr" "no expr mode" (lower .postgresql .expr boolean)
+  accepts "PostgreSQL check" (lower .postgresql .check boolean)
+  accepts "PostgreSQL expr" (lower .postgresql .expr boolean)
   rejects "SQLite function" "no function mode" (lower .sqlite .function boolean)
   rejects "check of Int32" "is Bool" (lower .sqlite .check
     (mkFunc "f" [("a", ty .int32)] (ty .int32) fun args => return (args[0]!, none)))
@@ -419,7 +421,7 @@ def runCase (c : Case) : TestM Unit := do
     checkText name c.dialect lowered.sql
     check s!"{name}: cost {cost.nodes}, {cost.depth} and stats {body.stats}" (body.stats == (cost.nodes, cost.depth))
     check s!"{name}: stats" (body.stats == (lowered.nodes, lowered.depth))
-    let textCols := (c.fn.params.filter (·.ty.scalar == .string)).map (·.ident)
+    let textCols := (c.fn.params.filter fun p => p.ty.scalar.sort == .string).map fun p => p.ident
     check s!"{name}: collation" (body.allStrCmpHaveCollate textCols.toList)
     let type := Lower.pgType c.fn.result.scalar
     for inputs in c.vectors do
@@ -427,7 +429,7 @@ def runCase (c : Case) : TestM Unit := do
       let columns := (inputs.zipWith (fun i (p : Param) =>
         (p.ident, Model.ofInput c.dialect (Lower.pgType p.ty.scalar) i)) c.fn.params).toList
       let value := match c.mode with
-        | .check => Model.ofResult .sqlite .boolean (some (.bool (expected == some (some (.bool true)))))
+        | .check => Model.ofResult c.dialect .boolean (some (.bool (expected == some (some (.bool true)))))
         | _ => Model.ofResult c.dialect type expected.join
       equal s!"{name} {repr inputs}" value (Model.eval {dialect := c.dialect, eager := false, columns} body)
       /- SQLite passes a value of another type to the branch that the guard does not select. -/
