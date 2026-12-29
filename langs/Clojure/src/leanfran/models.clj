@@ -76,6 +76,21 @@
                       m))))
 
 
+(defn- types-module
+  [{:keys [ns block]}]
+  (str (core/models-module ns block) "_types"))
+
+
+(defn- type-source
+  [{:keys [module options] :as b} declarations]
+  (let [[before after] (core/surroundings
+                         module
+                         (-> options
+                             (update :imports #(remove #{(core/models-module (:ns b) (:block b))} %))
+                             (update :opens #(remove #{(translate/lean-namespace "LeanCljModel" (:ns b))} %))))]
+    (str before (dsl/render declarations) after)))
+
+
 (defn- with-surroundings
   "`components` by module with `:imports` and `:opens`: those of the functions
   and the types that the models name, and those of the `blocks` that use the
@@ -87,6 +102,8 @@
                           [(component-module c)
                            (assoc c :imports (reduce into (sorted-set "Clj") [(map by-var (:deps c)) (:modules c)]))]))
         late (into {} (map (juxt :module identity)) blocks)
+        split (into {} (for [b blocks :when (core/model-types (:body b))]
+                         [(:module b) (types-module b)]))
         edges (fn [components m]
                 (or (:imports (get components m))
                     (when-let [{:keys [vars options]} (get late m)]
@@ -96,15 +113,16 @@
     (reduce (fn [components [module component]]
               (let [users (filter #(contains? (uses (:module %)) module) blocks)]
                 (reduce (fn [components m]
-                          (if (contains? (closure #(edges components %) [m]) module)
-                            components
-                            (update-in components [module :imports] conj m)))
-                        (assoc-in components [module :opens]
+                          (cond
+                            (split m) (update-in components [module :imports] conj (split m))
+                            (contains? (closure #(edges components %) [m]) module) components
+                            :else (update-in components [module :imports] conj m)))
+                        (assoc-in (assoc-in components [module :local-types] (set (keys split))) [module :opens]
                                   (into (sorted-set)
                                         (remove #(or (= % core/clj-opens) (str/starts-with? % "LeanCljModel.")))
                                         (concat (filter #(str/starts-with? % "LeanCljEmbed.") (type-modules component))
                                                 (mapcat (comp :opens :options) users))))
-                        (wanted-modules component users))))
+                        (concat (wanted-modules component users) (keep #(when (split (:module %)) (:module %)) users)))))
             by-module
             by-module)))
 
@@ -112,12 +130,12 @@
 (defn- opened
   "The text that opens the namespaces of a component. A parameter that the
   function does not use is not a mistake of the Lean source."
-  [{:keys [imports opens]}]
+  [{:keys [imports opens local-types]}]
   (str "set_option autoImplicit false\n"
        "set_option linter.unusedVariables false\n"
        "open " core/clj-opens "\n"
        (str/join (for [o opens
-                       :when (or (not (str/starts-with? o "LeanCljEmbed.")) (contains? imports o))]
+                       :when (or (not (str/starts-with? o "LeanCljEmbed.")) (contains? imports o) (contains? local-types o))]
                    (str "open " o "\n")))))
 
 
@@ -345,6 +363,8 @@
                       (recur (remove (set ready) todo) (into done ready) (into seen ready)))))]
     {"format" 1
      "modules" (vec (concat
+                      (for [b blocks :let [types (core/model-types (:body b))] :when types]
+                        (module (types-module b) (type-source b types) []))
                       (for [m ordered :let [c (components m)]]
                         (module m (str (imported (:imports c)) (component-text "LeanCljModel" c)) (map id-of (:vars c))))
                       (for [b blocks :when (some translate/clojure-command? (:body b))]

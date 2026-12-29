@@ -535,12 +535,12 @@
 
 
      (defn nat-lit
-       [s]
-       (norm (bigint s)))
+       [^String s]
+       (norm (BigInt/fromBigInteger (java.math.BigInteger. s))))
      (def int-lit nat-lit)
      (defn u64-lit
-       [s]
-       (low64 (bigint s)))
+       [^String s]
+       (.longValue (java.math.BigInteger. s)))
      (def i64-lit u64-lit)
 
 
@@ -1735,9 +1735,14 @@
        (reduce #(apply f %1 %2) init (.toArray (.codePoints s)))))
    :cljs
    (do
+     (def ^:private encoder (js/TextEncoder.))
+     (def ^:private recent-utf8 (volatile! []))
      (defn- utf8
        [s]
-       (.encode (js/TextEncoder.) s))
+       (or (some (fn [[k bs]] (when (= k s) bs)) @recent-utf8)
+           (let [bs (.encode encoder s)]
+             (vswap! recent-utf8 #(into [[s bs]] (take 3 %)))
+             bs)))
      (defn- decode
        [bs]
        (.decode (js/TextDecoder. "utf-8" #js {:ignoreBOM true}) bs))
@@ -2643,6 +2648,7 @@
       (:nat :int) #?(:clj v :cljs (external v))
       :bool (not (zero? (long v)))
       :string v
+      :bytes #?(:clj (utf8-bytes v) :cljs (js/Uint8Array. (to-array v)))
       :char #?(:cljs (js/String.fromCodePoint v) :clj (let [cp (long v)] (if (< cp 0x10000) (char cp) (String. (Character/toChars cp)))))
       (:u8 :u16 :u32) v
       :u64 #?(:clj (u64->nat v) :cljs (external (u64-lit v)))
@@ -2651,8 +2657,7 @@
       :i32 (s32 v)
       :i64 #?(:clj (long v) :cljs (external (i64-lit v)))
       :float v
-      :unit nil
-      :raw v)
+      :unit nil)
     (case (first d)
       :list (clojure.core/apply list (map #(to-clj (second d) %) (lean-list->seq v)))
       :array (mapv #(to-clj (second d) %) v)
@@ -2677,6 +2682,11 @@
 
 (defn- from-clj*
   [d v path]
+  (when (vector? d)
+    (case (first d)
+      (:list :array) (when-not (sequential? v) (throw (bad-input "expected a sequence" path)))
+      :prod (when-not (and (sequential? v) (= 2 (count v))) (throw (bad-input "expected a pair" path)))
+      nil))
   (if (keyword? d)
     (case d
       :nat (do
@@ -2691,11 +2701,19 @@
                   (throw (bad-input "expected a boolean" path)))
       :string (if (string? v) v
                   (throw (bad-input "expected a string" path)))
-      :char (cond
-              #?@(:clj [(char? v) (long (int v))])
-              (string? v) (long (.codePointAt ^String v 0))
-              (#?(:clj integer? :cljs integer-value?) v) (long v)
-              :else (throw (bad-input "expected a character" path)))
+      :char (let [cp (cond
+                       #?@(:clj [(char? v) (int v)])
+                       (and (string? v) (seq v)) (.codePointAt ^String v 0)
+                       (#?(:clj integer? :cljs integer-value?) v) v)]
+              (when-not (and cp (<= 0 cp 0x10ffff) (not (<= 0xd800 cp 0xdfff))
+                             (or (not (string? v)) (= (count v) (if (> cp 65535) 2 1))))
+                (throw (bad-input "expected a character" path)))
+              #?(:clj (long cp) :cljs (js/Number cp)))
+      :bytes (cond
+               #?@(:clj [(bytes? v) (mapv #(bit-and 255 (long %)) v)]
+                   :cljs [(instance? js/Uint8Array v) (vec (js/Array.from v))])
+               (vector? v) (from-clj* [:array :u8] v path)
+               :else (throw (bad-input "expected a byte array" path)))
       :u8 (from-uint v 255 "UInt8" path)
       :u16 (from-uint v 65535 "UInt16" path)
       :u32 (from-uint v 4294967295 "UInt32" path)
@@ -2711,8 +2729,7 @@
       :i32 (from-sint v -2147483648 2147483647 0xFFFFFFFF "Int32" path)
       :i64 #?(:clj (from-sint v Long/MIN_VALUE Long/MAX_VALUE nil "Int64" path) :cljs (bounded v (js/BigInt "-9223372036854775808") (js/BigInt "9223372036854775807") "Int64" path))
       :float (if (number? v) (double v) (throw (bad-input "expected a number" path)))
-      :unit 0
-      :raw v)
+      :unit 0)
     (case (first d)
       :list (let [item-d (second d)
                   xs (vec v)
@@ -2758,6 +2775,79 @@
 (defn from-clj
   [d v]
   (from-clj* d v []))
+
+
+(defn check-arity!
+  [args n]
+  (when-not (= n (count args))
+    (throw (bad-input "wrong number of arguments" []))))
+
+
+(deftype ^:private DirectValue
+  [descriptor value])
+
+
+(defn direct-in
+  "Check a direct argument against the generated parameter descriptor."
+  [d x]
+  (if (instance? DirectValue x)
+    (if (= d (.-descriptor ^DirectValue x))
+      (.-value ^DirectValue x)
+      (throw (bad-input "wrong direct value type" [])))
+    (from-clj d x)))
+
+
+(defn direct-out
+  "Keep structures and constructors in their Lean representation."
+  [d x]
+  (case (when (vector? d) (first d))
+    (:ref :field1) (DirectValue. d x)
+    :io (if (zero? (tag x)) (direct-out (second d) (proj x 0)) (to-clj d x))
+    (to-clj d x)))
+
+
+(defn direct-constructor
+  "Build a positional constructor for a parameter descriptor. A sum takes its tag first."
+  [d]
+  (if (= :field1 (first d))
+    (fn [x] (DirectValue. d (direct-in (nth d 2) x)))
+    (fn [& args]
+      (let [{:keys [kind ctors] :as t} (get @types (second d))]
+        (if (= :enum kind)
+          (do (check-arity! args 1)
+              (DirectValue. d (from-clj d (first args))))
+          (let [{:keys [tag fields size ssize invariants]}
+                (if (= :sum kind)
+                  (or (some #(when (= (:name %) (first args)) %) ctors)
+                      (throw (bad-input "unknown constructor" [])))
+                  t)
+                xs (if (= :sum kind) (rest args) args)]
+            (when-not fields (throw (bad-input "unknown direct type" [])))
+            (check-arity! xs (count fields))
+            (let [vs (mapv (fn [[_ _ fd] x] (direct-in fd x)) fields xs)
+                  c (if (and (zero? size) (zero? ssize)) tag (ctor tag size ssize))]
+              (check-invariants! invariants vs [])
+              (doseq [[[_ [where i]] v] (map vector fields vs)]
+                (if (= :obj where) (set-obj! c i v) (sset! c i v)))
+              (DirectValue. d c))))))))
+
+
+(defn direct-field
+  "Read a named field or the discriminant of a direct value."
+  [x k]
+  (when-not (instance? DirectValue x) (throw (bad-input "expected a direct value" [])))
+  (let [[shape key inner] (.-descriptor ^DirectValue x)
+        v (.-value ^DirectValue x)
+        {:keys [kind fields ctors tag-key] :or {tag-key :tag}} (get @types key)
+        variant (when (= :sum kind) (some #(when (= (tag v) (:tag %)) %) ctors))
+        field (some #(when (= k (first %)) %) (or (:fields variant) fields))]
+    (cond
+      (and (= :field1 shape) (= k key)) (direct-out inner v)
+      (and variant (= k tag-key)) (:name variant)
+      (and (= :enum kind) (= k tag-key)) (nth ctors (tag v))
+      field (let [[_ [where i] fd] field]
+              (direct-out fd (if (= :obj where) (proj v i) (sproj v i))))
+      :else (throw (bad-input "unknown direct field" [k])))))
 
 
 #?(:clj

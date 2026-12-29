@@ -49,9 +49,16 @@
   [{:keys [node]}]
   (let [[_ block & args] (:children node)
         body (if (and (seq args) (api/map-node? (first args))) (rest args) args)
+        constructors (for [node body
+                           :let [form (api/sexpr node)]
+                           :when (and (seq? form) (#{'def 'abbrev} (first form)) (vector? (nth form 2 nil)))
+                           i (range (quot (count (nth form 2)) 2))]
+                       (str "construct--" (public-name (str (second form))) "--" i))
         names (->> body
                    (mapcat #(names-in-form "" (api/sexpr %)))
                    (map public-name)
+                   (mapcat #(vector % (str "direct--" %)))
+                   (concat constructors)
                    distinct)]
     {:node (api/list-node
              (list* (api/token-node 'do)

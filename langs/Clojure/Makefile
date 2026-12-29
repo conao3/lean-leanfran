@@ -39,7 +39,7 @@ all: build
 .PHONY: build
 build:
 ifeq ($(LEANFRAN_COMPILER_BUILT),)
-	lake --dir ../.. build leanfran
+	stdbuf -oL lake --dir ../.. build -v leanfran
 endif
 
 .PHONY: format
@@ -119,8 +119,12 @@ check-tests: build cli-classes
 	    "../../maint/test-host.sh $(LEANFRAN_CLI) clojure"
 	$(CHECK_CORE_WORKERS)
 
+.PHONY: check-boundary
+check-boundary: build
+	bash ../../maint/Clojure/test-boundary.sh
+
 .PHONY: check-core-tests
-check-core-tests: format-check lint check-tests check-cljs
+check-core-tests: format-check lint check-boundary check-tests check-cljs
 
 .PHONY: check-cljs
 check-cljs: build

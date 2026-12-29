@@ -14,7 +14,7 @@ namespace LeanClj.Cli
 
 /-- Version of the generated code. Raise it when the emitted code changes, together with
     `leanfran.core/generator-version`, which the library checks and puts into its cache keys. -/
-def generatorVersion : String := "4"
+def generatorVersion : String := "5"
 
 structure Options where
   formsOnly : Bool
@@ -62,12 +62,21 @@ def exportable (roots : Array Name) (strip : Name) (tagKey : String := "tag") : 
       skipped := skipped.push {name := r.toString, reason := ← e.toMessageData.toString}
   return (ok, skipped)
 
+/-- Dot-separated segments that start with a letter and continue with letters, digits, `-` and `_`. -/
+private def validNamespace (s : String) : Bool :=
+  (s.splitOn ".").all fun seg => match seg.toList with
+    | c :: cs => c.isAlpha && cs.all fun c => c.isAlphanum || c == '-' || c == '_'
+    | [] => false
+
 def emit (o : Options) (job : Job Data) : CoreM Summary := do
   let strip := job.namespace?.getD job.module
   let generated : MetaM (Output × Array Leanfran.Module.Skipped) := do
     let (roots, skipped) ← if job.roots.isEmpty then exportable (defaultRoots (← getEnv) job.module strip) strip job.data.tagKey
       else pure (job.roots, #[])
-    return (← generate roots strip job.data.tagKey job.data.portable, skipped)
+    let bindings := (Module.sortTypeModules job.typeModules).map fun t => (t.ns, t.target)
+    for (_, ns) in bindings do
+      unless validNamespace ns do throwError "invalid Clojure namespace: {ns}"
+    return (← generate roots strip job.data.tagKey job.data.portable bindings, skipped)
   let result ← try Except.ok <$> generated.run' catch e => Except.error <$> e.toMessageData.toString
   match result with
   | .error e => return .failure job.module Leanfran.Cli.Exit.content e
@@ -100,7 +109,6 @@ def parseTarget (s : String) : Except String Bool :=
 def moduleGenerate : Language Data := {
   lang := "clojure"
   summary := "Generate a Clojure namespace for functions of a Lean module."
-  shape := {typeModules := false}
   pathOption? := some namespaceOption
   jobOptions := #[
     {name := "--target", metavar := "<clj|cljc>", description := "Output dialect (default: clj)."},
@@ -109,7 +117,7 @@ def moduleGenerate : Language Data := {
   runOptions := #[
     {name := "--forms-only", arity := .flag, description := "Omit the `ns` form (used by deflean)."}]
   details := "The keys of a --batch job are module, output_file, path (the Clojure namespace), roots, namespace,\n" ++
-    "tag_key, target, and type_group."
+    "tag_key, target, type_modules, and type_group."
   keys := #["tag_key", "target"]
   read := fun _ fields => return {
     portable := ← parseTarget ((← fields.string? "target").getD "clj")
@@ -127,12 +135,6 @@ def namespacePath (ns : String) (ext : String := "clj") : System.FilePath :=
 
 def policy : Check.Policy := {library := #[`Clj], models := #[`LeanCljModel], replaces := LeanClj.replaces}
 
-/-- Dot-separated segments that start with a letter and continue with letters, digits, `-` and `_`. -/
-private def validNamespace (s : String) : Bool :=
-  (s.splitOn ".").all fun seg => match seg.toList with
-    | c :: cs => c.isAlpha && cs.all fun c => c.isAlphanum || c == '-' || c == '_'
-    | [] => false
-
 /-- The namespace of a module of a table. -/
 private def target (e : Leanfran.Generate.Entry) (m : Leanfran.Generate.Module) : String :=
   s!"{e.path}.{m.output}"
@@ -144,14 +146,15 @@ private def entryPortable (e : Leanfran.Generate.Entry) : Except String Bool := 
 def generateBackend : Leanfran.Generate.Backend := {
   lang := "clojure"
   pathPolicy := .required
-  bindPolicy := .rejected "generated namespaces pass values as maps"
+  bindPolicy := .allowed
   fieldKeys := #["target"]
   allowTagKey := true
   caseInsensitiveOutput := false
   constant? := none
-  validateEntry := fun e => match entryPortable e with
-    | .ok _ => pure ()
-    | .error message => Leanfran.Config.failAt e.ref message
+  validateEntry := fun e => do
+    if let .error message := entryPortable e then Leanfran.Config.failAt e.ref message
+    for (_, ns) in e.bind ++ e.modules.flatMap (fun m => m.bind) do
+      unless validNamespace ns do Leanfran.Config.failAt e.ref s!"invalid Clojure namespace: {ns}"
   defaultOutput := fun module => ".".intercalate (module.components.map fun c => kebab (c.toString (escape := false)))
   validateOutput := fun m => unless validNamespace m.output do
     throw s!"'{m.output}' is not a Clojure namespace; supply one with 'as' for module '{m.name}'"

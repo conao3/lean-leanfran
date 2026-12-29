@@ -2,9 +2,12 @@
   "Sum types, Except, maps, sets, and Fin passed between Clojure and Lean,
   and translated Clojure code on maps and sets."
   (:require
+    [clojure.string :as str]
     [clojure.test :as t]
     [clojure.test.check.generators :as gen]
     [leanfran.core :as lean]
+    [leanfran.json :as json]
+    [leanfran.runtime :as rt]
     [leanfran.typed :as lt]
     [leanfran.types :as types]
     [malli.core :as m]))
@@ -106,3 +109,64 @@
 (t/deftest a-function-of-maps-runs-as-its-model-in-lean
   (with-redefs [word-counts (fn [_] {})]
     (t/is (= 2 (different-words '("a" "b" "a"))))))
+
+
+(lt/defn parcel-id
+  [p Parcel]
+  Parcel p)
+
+
+(lean/deflean parcels
+              (structure Parcel [label String weight Nat])
+              (clojure parcel-id)
+              (def ship [p Parcel] Parcel (parcel-id p)))
+
+
+(lean/deflean boundaries
+              "/-- Return the input bytes. -/
+               def echoBytes (xs : ByteArray) : BaseIO ByteArray := pure xs
+
+               def many (a b c d e f g h i j k l m n o p q r s t u : Nat) : Nat :=
+                 a + b + c + d + e + f + g + h + i + j + k + l + m + n + o + p + q + r + s + t + u
+
+               def twiceFn (f : Nat → Nat) (x : Nat) : Nat := f (f x)
+               def nestedOption (x : Option (Option Nat)) := x")
+
+
+(t/deftest public-boundaries
+  (t/is (= 210 (apply many (range 21))))
+  (t/is (thrown? IllegalArgumentException (apply many (range 20))))
+  (t/is (nil? (ns-resolve 'leanfran.values-test 'twice-fn)))
+  (t/is (nil? (ns-resolve 'leanfran.values-test 'nested-option)))
+  (t/is (= "Return the input bytes." (str/trim (:doc (meta #'echo-bytes)))))
+  (let [bs (echo-bytes [0 128 255])]
+    (t/is (bytes? bs))
+    (t/is (= "[0,128,255]" (json/write-str (echo-bytes bs))))
+    (t/is (thrown? IllegalArgumentException (echo-bytes [256]))))
+  (doseq [x ["" "ab" "😀a" "\ud800" (char 0xdfff) -1 0xd800 0x110000]]
+    (t/is (thrown? IllegalArgumentException (rt/from-clj :char x))))
+  (t/is (= 128512 (rt/from-clj :char "😀")))
+  (doseq [d [[:list :nat] [:array :nat] [:prod :nat :nat]]
+          x ["" {} #{} nil]]
+    (t/is (thrown? IllegalArgumentException (rt/from-clj d x))))
+  (doseq [x [[1] [1 2 3]]]
+    (t/is (thrown? IllegalArgumentException (rt/from-clj [:prod :nat :nat] x)))))
+
+
+(t/deftest direct-values
+  (let [p (construct--ship--0 "blue" 4)
+        rect (construct--grow--0 :rect 2 3)]
+    (t/is (= {:label "blue" :weight 4} (ship {:label "blue" :weight 4})))
+    (t/is (= 4 (rt/direct-field (direct--ship p) :weight)))
+    (t/is (= 6 (direct--area rect)))
+    (t/is (= 3 (rt/direct-field (direct--grow rect) :w)))
+    (t/is (thrown? IllegalArgumentException (direct--ship rect)))
+    (t/is (thrown? IllegalArgumentException (construct--ship--0 "blue" -1)))
+    (t/is (thrown? IllegalArgumentException (rt/direct-field p :unknown)))))
+
+
+(t/deftest clantic-data
+  (t/is (= [:map [:label :string] [:weight [:and :int [:>= 0]]]]
+           (types/clantic-schema 'Parcel)))
+  (t/is (= [:tuple [:nullable :boolean] [:vector :double]]
+           (types/clantic-schema [:prod [:option :bool] [:array :float]]))))
