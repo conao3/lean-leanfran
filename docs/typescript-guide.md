@@ -172,6 +172,8 @@ JavaScript at the rewritten import path. Rebuild it after Lean changes.
 | `List α`, `Array α`                 | `readonly α[]` (arguments), `α[]` (results)                                    |
 | `α × β`                             | `readonly [α, β]`                                                              |
 | `Except ε α`                        | `{ ok: true; value: α } \| { ok: false; error: ε }`                            |
+| `ByteArray`                         | `Uint8Array` for calls and results, an array of integers from 0 to 255 in JSON |
+| `BaseIO α`                          | `α` returned synchronously |
 | `IO α`                              | `α`; an `IO.Error` is thrown as `LeanIOError` (`code` is the constructor name) |
 | `Fin n`                             | `number` (`bigint` when `n > 2^32`)                                            |
 | structures                          | plain objects (`{ readonly lo: bigint; readonly hi: bigint }`)                 |
@@ -246,6 +248,12 @@ Discount["~standard"].validate({ percent: { p: 10 } }) // { value: { ctor: "perc
 
 ## Generated code
 
+The generator includes Lean docstrings in JSDoc on public functions and types.
+It escapes comment terminators and retains the Lean signature or type name.
+The `ByteArray` schema validates each byte before conversion and describes
+the JSON array with `UInt8` items. The runtime copies byte buffers at the
+public boundary so Lean updates cannot mutate the caller's input.
+
 `sync` writes `_lean/<module>__<name>.ts` next to the module with the block, and `_lean/<module>.ts` when the
 module has one block. `leanfran.manifest.json` at the project root lists the blocks and their files.
 
@@ -294,6 +302,11 @@ Passing 10⁴ structures to a Lean function takes 0.024 s (zod's
 `z.array(z.object(...)).parse` validates 10⁴ objects in 0.011 s).
 
 ## Commands
+
+The MCP tools `leanfran_config_check` and `leanfran_generate` accept an optional
+project directory (`dir`) and return the compiler's JSON summary. For compilers
+supporting `generate --check` and `--only`, set `check` to `true` to check
+freshness or pass a selector string as `only` to limit generation.
 
 Set `LEANFRAN_CLI` to select the compiler executable used by host tools (default: `leanfran` on
 `PATH`). Set `LAKE` to select the Lake executable used by the compiler (default: `lake` on `PATH`).

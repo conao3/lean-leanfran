@@ -4,7 +4,7 @@ import type { Platform } from "./io.ts"
 
 function isEof(e: unknown): boolean {
   if (!(e instanceof Error) || !("code" in e)) return false
-  return e.code === "EOF" || e.code === "EAGAIN"
+  return e.code === "EOF"
 }
 
 // The Node platform: std streams through `process`, file descriptors through
@@ -38,7 +38,13 @@ export function nodePlatform(): Platform {
       }
     },
     writeFd: (fd, data) => {
-      nodeFs().writeSync(fd, data)
+      let offset = 0
+      while (offset < data.length) {
+        const written = nodeFs().writeSync(fd, data, offset, data.length - offset)
+        if (written === 0)
+          throw Object.assign(new Error("write made no progress"), { code: "EIO", errno: -5 })
+        offset += written
+      }
     },
     openFile: (path, flags) => nodeFs().openSync(path, flags),
     isTty: (fd) => nodeTty().isatty(fd),

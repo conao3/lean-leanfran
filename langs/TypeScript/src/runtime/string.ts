@@ -12,7 +12,7 @@ import {
 } from "./object.ts"
 
 const utf8enc = new TextEncoder()
-const utf8dec = new TextDecoder("utf-8", { fatal: false })
+const utf8dec = new TextDecoder("utf-8", { ignoreBOM: true })
 
 interface Utf8Entry {
   str: string

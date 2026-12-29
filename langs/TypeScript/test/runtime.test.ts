@@ -1,11 +1,12 @@
 import { closeSync, openSync } from "node:fs"
 import { isatty } from "node:tty"
-import { afterEach, describe, expect, test } from "vite-plus/test"
+import { afterEach, describe, expect, test, vi } from "vite-plus/test"
 import * as L from "../src/runtime/index.ts"
 
 const nodePlatform = L.getPlatform()
 
 afterEach(() => {
+  vi.restoreAllMocks()
   L.setPlatform(nodePlatform)
 })
 
@@ -165,6 +166,67 @@ describe("reference counts", () => {
 })
 
 describe("platform", () => {
+  test("UTF-8 extraction preserves a leading byte order mark", () => {
+    expect(L.lean_string_utf8_extract("a\uFEFFb", 1n, 5n)).toBe("\uFEFFb")
+  })
+
+  test("partial writes advance the offset and reduce the remaining length", () => {
+    const fs = process.getBuiltinModule("node:fs")
+    const write = vi.spyOn(fs, "writeSync").mockReturnValueOnce(2).mockReturnValueOnce(1)
+    const data = Uint8Array.of(1, 2, 3)
+    nodePlatform.writeFd(77, data)
+    expect(write.mock.calls).toEqual([
+      [77, data, 0, 3],
+      [77, data, 2, 1],
+    ])
+  })
+
+  test("a stalled write returns an IO error", () => {
+    vi.spyOn(process.getBuiltinModule("node:fs"), "writeSync").mockReturnValueOnce(0)
+    const result = L.lean_io_prim_handle_write({ fd: 77 }, Uint8Array.of(1))
+    expect(L.lean_io_result_is_ok(result)).toBe(false)
+  })
+
+  test("EAGAIN reports resource exhaustion on reads and writes", () => {
+    const fs = process.getBuiltinModule("node:fs")
+    const error = Object.assign(new Error("busy"), { code: "EAGAIN", errno: -11 })
+    const again = (): never => {
+      throw error
+    }
+    vi.spyOn(fs, "readSync").mockImplementationOnce(again)
+    vi.spyOn(fs, "writeSync").mockImplementationOnce(again)
+    for (const r of [
+      L.lean_io_prim_handle_read({ fd: 77 }, 1n),
+      L.lean_io_prim_handle_write({ fd: 77 }, Uint8Array.of(0)),
+    ]) {
+      expect(L.lean_io_result_is_ok(r)).toBe(false)
+      expect(L.lean_tag(L.lean_io_result_get_error(r))).toBe(14)
+    }
+  })
+
+  test("console streams preserve split UTF-8 and flush complete text independently", () => {
+    L.setPlatform(L.browserPlatform)
+    const lines: string[] = []
+    vi.spyOn(console, "log").mockImplementation((s: string) => {
+      lines.push("out:" + s)
+    })
+    vi.spyOn(console, "error").mockImplementation((s: string) => {
+      lines.push("err:" + s)
+    })
+    const bytes = L.encodeUtf8("😀")
+    const p = L.getPlatform()
+    p.writeStdout(L.encodeUtf8("\uFEFFa"))
+    p.writeStdout(bytes.subarray(0, 2))
+    p.writeStderr(bytes.subarray(0, 1))
+    const flush = L.lean_ctor_get(L.lean_get_stdout(), 0)
+    L.lean_trampoline(L.lean_apply(flush, [undefined]))
+    p.writeStderr(bytes.subarray(1))
+    p.writeStdout(bytes.subarray(2))
+    p.writeStdout("!\n")
+    L.lean_io_prim_handle_flush({ fd: 2 })
+    expect(lines).toEqual(["out:\uFEFFa", "out:😀!", "err:😀"])
+  })
+
   test("OS operations return IO.Error.unsupportedOperation without Node", () => {
     L.setPlatform(L.browserPlatform)
     const res = L.lean_io_prim_handle_mk("input.txt", 0)

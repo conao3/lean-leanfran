@@ -2,6 +2,18 @@
 
 namespace LeanTsTest.Public
 
+/-- A packet with a byte payload. -/
+structure Packet where
+  payload : ByteArray
+
+/-- Append a byte. The sequence */ ends a comment in TypeScript. -/
+def appendByte (p : Packet) (b : UInt8) : BaseIO ByteArray := do
+  let r ← IO.mkRef p.payload
+  r.modify fun bytes => bytes.push b
+  r.get
+
+def baseCount : BaseIO Nat := pure 42
+
 def double (n : Nat) : Nat := n + n
 
 def negate (i : Int) : Int := -i

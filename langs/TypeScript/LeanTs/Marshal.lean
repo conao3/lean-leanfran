@@ -63,6 +63,7 @@ inductive Desc where
   | sint (bits : Nat)
   | usize | isize
   | list (d : Desc)
+  | bytes
   | array (d : Desc)
   | option (d : Desc)
   | prod (a b : Desc)
@@ -85,6 +86,7 @@ partial def Desc.code (s : Settings) (lazy : Bool) : Desc → String
   | .float => "L.floatDesc"
   | .float32 => "L.float32Desc"
   | .unit => "L.unitDesc"
+  | .bytes => "L.bytesDesc"
   | .uint b => s!"L.uintDesc({b})"
   | .sint b => s!"L.sintDesc({b})"
   | .usize => "L.usizeDesc"
@@ -110,6 +112,7 @@ partial def Desc.outType (s : Settings) : Desc → String
   | .char | .string => "string"
   | .float | .float32 => "number"
   | .unit => "undefined"
+  | .bytes => "Uint8Array"
   | .list d | .array d => s!"{arrayElem (d.outType s)}[]"
   | .option d => s!"{d.outType s} | {s.option}"
   | .prod a b => s!"readonly [{a.outType s}, {b.outType s}]"
@@ -126,6 +129,7 @@ partial def Desc.jsonType (s : Settings) : Desc → String
   | .char | .string => "string"
   | .float | .float32 => "number | string"
   | .unit => "L.UnitInput"
+  | .bytes => "readonly number[]"
   | .list d | .array d => s!"readonly {arrayElem (d.jsonType s)}[]"
   | .option d => s!"{d.jsonType s} | null | undefined"
   | .prod a b => s!"readonly [{a.jsonType s}, {b.jsonType s}]"
@@ -181,6 +185,7 @@ inductive TypeKind where
 structure TypeDef where
   ident : String
   lean : Name
+  doc? : Option String := none
   pretty : String
   kind : TypeKind
   exported : Bool := true
@@ -279,6 +284,7 @@ partial def descOf (t : Lean.Expr) : MarshalM Desc := do
   let t ← reduceType t
   let args := t.getAppArgs
   let .const c _ := t.getAppFn | throwError "type variable `{t}`"
+  if c == ``ByteArray then return .bytes
   let option : Desc → MarshalM Desc
     | .option _ => do throwError "nested `Option` `{t}` (`none` and `some none` are both `{(← read).settings.option}`)"
     | d => pure (.option d)
@@ -335,7 +341,8 @@ partial def namedDesc (c : Name) (t : Lean.Expr) (args : Array Lean.Expr) (alias
   modify fun s => { s with byType := s.byType.insert t d }
   try
     let td ← typeDef c t args ident alias? false
-    modify fun s => { s with types := s.types.push td }
+    let doc? ← Lean.findDocString? env td.lean
+    modify fun s => { s with types := s.types.push { td with doc? } }
   catch e =>
     modify fun s => { s with byType := s.byType.erase t, idents := s.idents.erase ident }
     throw e
@@ -365,7 +372,7 @@ partial def typeDef (c : Name) (t : Lean.Expr) (args : Array Lean.Expr) (ident :
         let raw := componentString names[i]!.eraseMacroScopes
         if ← isProp ty then
           let fname := if named then raw else s!"h{i}"
-          let (inv, bounds) ← readProof { root := `LeanTsGen, bounds := fixedBounds }
+          let (inv, bounds) ← readProof { root := `LeanTsGen, bounds := { fixedBounds with bytes := true } }
             cfg.strip ident ctorName fname valueFvars ty external
           for (j, b) in bounds do
             fields := fields.modify j fun fi => { fi with bounds := fi.bounds.push b }
@@ -413,11 +420,15 @@ structure PublicSig where
   result : Desc
   io : Bool
   type : String
+  doc? : Option String
+
+def PublicSig.effectful (sig : PublicSig) : Bool :=
+  sig.params.any fun | .world => true | _ => false
 
 def publicSig (name : Name) (ps : Array Param) : MarshalM PublicSig := do
   let type ← signatureText name
   let (params, result, io) ← valueSignature name ps.size
-    { ident := lowerCamel } descOf
-  return { params, result, io, type }
+    { ident := lowerCamel } descOf (allowBaseIO := true)
+  return { params, result, io, type, doc? := ← Lean.findDocString? (← getEnv) name }
 
 end LeanTs

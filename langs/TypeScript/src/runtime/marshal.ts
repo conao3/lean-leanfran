@@ -7,6 +7,7 @@ import {
 } from "./io.ts"
 import {
   asArray,
+  asBytes,
   asCtor,
   asNat,
   asString,
@@ -71,7 +72,18 @@ export interface VariantDesc {
 export type Absent = "null" | "undefined"
 
 export type DescNode =
-  | { readonly kind: "nat" | "int" | "bool" | "char" | "string" | "float" | "float32" | "unit" }
+  | {
+      readonly kind:
+        | "nat"
+        | "int"
+        | "bool"
+        | "char"
+        | "string"
+        | "float"
+        | "float32"
+        | "unit"
+        | "bytes"
+    }
   | { readonly kind: "uint" | "sint"; readonly bits: 8 | 16 | 32 | 64 }
   | { readonly kind: "usize" | "isize" }
   | { readonly kind: "list" | "array"; readonly item: TypeDesc }
@@ -120,6 +132,7 @@ export const charDesc: TypeDesc<string> = { kind: "char" }
 export const stringDesc: TypeDesc<string> = { kind: "string" }
 export const floatDesc: TypeDesc<number> = { kind: "float" }
 export const float32Desc: TypeDesc<number> = { kind: "float32" }
+export const bytesDesc: TypeDesc<Uint8Array> = { kind: "bytes" }
 export const unitDesc: TypeDesc<undefined> = { kind: "unit" }
 export const usizeDesc: TypeDesc<bigint> = { kind: "usize" }
 export const isizeDesc: TypeDesc<bigint> = { kind: "isize" }
@@ -267,6 +280,8 @@ function expected(d: TypeDesc): string {
     case "float":
     case "float32":
       return "a number"
+    case "bytes":
+      return "a Uint8Array"
     case "unit":
       return "undefined"
     case "list":
@@ -633,6 +648,18 @@ function encode(d: TypeDesc, v: unknown, path: readonly PropertyKey[], cx: Ctx):
       for (let i = encoded.length - 1; i >= 0; i--) out = lean_ctor(1, 2, 0, 0, encoded[i], out)
       return out
     }
+    case "bytes": {
+      if (v instanceof Uint8Array) return new Uint8Array(v)
+      if (!cx.json || !Array.isArray(v)) return bad()
+      const bytes = new Uint8Array(v.length)
+      for (let i = 0; i < v.length; i++) {
+        const byte: unknown = v[i]
+        if (typeof byte === "number" && Number.isInteger(byte) && byte >= 0 && byte <= 255)
+          bytes[i] = byte
+        else cx.issues.push({ message: "expected an integer from 0 to 255", path: [...path, i] })
+      }
+      return bytes
+    }
     case "array": {
       if (!Array.isArray(v)) return bad()
       const items: unknown[] = v
@@ -765,6 +792,8 @@ function check(
     }
     case "unit":
       return isUnit(v, true) ? undefined : bad()
+    case "bytes":
+      return encode(d, v, path, { json: true, text, issues })
     case "list":
     case "array": {
       if (!Array.isArray(v)) return bad()
@@ -948,6 +977,8 @@ function decode(d: TypeDesc, x: Obj, loose = false): unknown {
       }
       return out
     }
+    case "bytes":
+      return new Uint8Array(asBytes(x))
     case "array":
       return asArray(x).map((e) => decode(d.item, e, loose))
     case "option":
@@ -1039,6 +1070,8 @@ export function jsonValue(d: TypeDesc, v: unknown, big: boolean): unknown {
     case "float":
     case "float32":
       return floatJson(v)
+    case "bytes":
+      return v instanceof Uint8Array ? Array.from(v) : v
     case "unit":
       return {}
     case "list":

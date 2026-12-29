@@ -94,6 +94,8 @@ function gen(fc: FC, desc: TypeDesc, depth: number): FastCheck.Arbitrary<unknown
       return fc.oneof({ weight: 7, arbitrary: fc.float() }, fc.constantFrom(0, -0, Number.NaN))
     case "unit":
       return fc.constant(undefined)
+    case "bytes":
+      return fc.uint8Array({ maxLength: depth > 0 ? 8 : 0 })
     case "uint":
       return d.bits === 64
         ? fc.bigInt({ min: 0n, max: 2n ** 64n - 1n })

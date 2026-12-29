@@ -66,6 +66,28 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
     },
   },
   {
+    name: "leanfran_generate",
+    description: "Run the generation tables in leanfran.toml.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        dir: { type: "string", description: "Project directory." },
+        check: { type: "boolean", description: "Check generated files without writing them." },
+        only: { type: "string", minLength: 1, description: "Selector for --only." },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "leanfran_config_check",
+    description: "Validate leanfran.toml without running Lake or language tools.",
+    inputSchema: {
+      type: "object",
+      properties: { dir: { type: "string", description: "Project directory." } },
+      additionalProperties: false,
+    },
+  },
+  {
     name: "leanfran_status",
     description:
       "Run `leanfran status --output json` (no Lean or Lake required) to inspect generated block freshness and proof obligation status.",
@@ -185,7 +207,7 @@ export function extractCounterexamples(output: string): string[] {
 }
 
 async function runCompilerTool(
-  subcommand: string,
+  subcommand: string | readonly string[],
   args: {
     dir?: string | undefined
     lang?: unknown
@@ -217,7 +239,7 @@ async function runCompilerTool(
   if (typeof args.lang === "string") {
     cliArgs.push("--lang", args.lang)
   }
-  cliArgs.push(subcommand)
+  cliArgs.push(...(typeof subcommand === "string" ? [subcommand] : subcommand))
   if (args.dir) cliArgs.push("--dir", resolve(args.dir))
   if (args.requireProved) cliArgs.push("--require", "proved")
   if (args.outputJson) cliArgs.push("--output", "json")
@@ -361,6 +383,24 @@ export async function callTool(
         content: [{ type: "text", text: JSON.stringify(report, null, 2) }],
         isError: !report.ok,
       }
+    }
+
+    if (name === "leanfran_generate" || name === "leanfran_config_check") {
+      const { dir, check, only } = rawArgs
+      if (dir !== undefined && typeof dir !== "string") throw new Error("dir must be a string")
+      const command = name === "leanfran_generate" ? ["generate"] : ["config", "check"]
+      if (name === "leanfran_generate") {
+        if (check !== undefined && typeof check !== "boolean")
+          throw new Error("check must be a boolean")
+        if (check) command.push("--check")
+        if (only !== undefined) {
+          if (typeof only !== "string" || !only.trim() || only.startsWith("-"))
+            throw new Error("invalid --only selector")
+          command.push("--only", only)
+        }
+      }
+      const res = await runCompilerTool(command, { dir, outputJson: true })
+      return { content: [{ type: "text", text: JSON.stringify(res, null, 2) }], isError: !res.ok }
     }
 
     if (name === "leanfran_status") {

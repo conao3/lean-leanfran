@@ -3,7 +3,7 @@ import { canonicalJson, fnv1a64, type Json, toJson } from "./key.ts"
 import { judged } from "./judged.ts"
 import { type BlockEntry, blockRegistry } from "./runtime/block.ts"
 
-export const GENERATOR_VERSION: string = "13"
+export const GENERATOR_VERSION: string = "14"
 
 export const LEAN_VERSION: string = "4.37.1"
 
