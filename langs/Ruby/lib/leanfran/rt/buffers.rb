@@ -120,6 +120,8 @@ module Leanfran
       alias lean_string_uget_byte_fast lean_string_get_byte_fast
 
       def lean_string_utf8_next(x, i)
+        return i + 1 if i >= x.data.bytesize
+
         case x.data.getbyte(i)
         when 0xc0..0xdf then i + 2
         when 0xe0..0xef then i + 3

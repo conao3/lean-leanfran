@@ -10,7 +10,7 @@ open Leanfran.Module (Job Language Summary)
 
 namespace LeanElisp.Cli
 
-def generatorVersion : String := "1"
+def generatorVersion : String := "2"
 
 private def validSymbol (s : String) : Bool :=
   s.toList.head?.any Char.isAlpha && s.toList.all fun c => c.isAlphanum || "-_+".contains c
@@ -39,7 +39,7 @@ private def generate (job : Job Unit) : MarshalM (String × Summary) := do
     if names.contains name then throwError "duplicate Elisp symbol {name}"
     let saved ← get
     try
-      let form ← wrapper target d.params name
+      let form ← wrapper target d.params name false (← Lean.findDocString? env f)
       publics := publics.push form
       names := names.push name
       roots := roots.push target
@@ -47,13 +47,29 @@ private def generate (job : Job Unit) : MarshalM (String × Summary) := do
       set saved
       if !job.roots.isEmpty then throw e
       skipped := skipped.push ({name := f.toString, reason := ← e.toMessageData.toString} : Module.Skipped)
-  let decls ← ofExcept (reachable env roots)
+  -- A host return type can introduce further proof checks.
+  let mut bridges : Std.HashMap Name String := {}
+  let mut decls := #[]
+  repeat
+    let env ← getEnv
+    let deciders := (← get).deciders
+    decls ← ofExcept (reachable env (roots ++ deciders))
+    for d in decls do
+      let .extern f ps .. := d | continue
+      if bridges.contains f || (builtin? f).isSome then continue
+      let some sym := getExternNameFor env `elisp f <|> externSymbol env f | continue
+      let some host := sym.dropPrefix? "elisp:" | continue
+      unless validSymbol host.toString do throwError "invalid Elisp extern '{sym}'"
+      bridges := bridges.insert f (← wrapper f ps host.toString true)
+    if deciders.size == (← get).deciders.size then break
+  let env ← getEnv
+  let (targets, cores) := trampolinePlan decls
   let arities := decls.foldl (fun m d => m.insert d.name d.params.size) ({} : Std.HashMap Name Nat)
   let mut forms := #[]
   let mut externs := #[]
   for d in decls do
     match d with
-    | .fdecl f ps _ b _ => forms := forms.push (← ofExcept (function arities f ps b))
+    | .fdecl f ps _ b _ => forms := forms.push (← ofExcept (function targets cores arities f ps b))
     | .extern f ps .. =>
       if let some host := builtin? f then
         forms := forms.push (defun (internal f) (params ps) (call host (params ps)))
@@ -62,9 +78,8 @@ private def generate (job : Job Unit) : MarshalM (String × Summary) := do
         | throwError "missing extern symbol for {f}"
       if !externs.contains sym then externs := externs.push sym
       if let some host := sym.dropPrefix? "elisp:" then
-        unless validSymbol host.toString do throwError "invalid Elisp extern '{sym}'"
         forms := forms.push s!"(declare-function {host} \"ext:elisp\")\n"
-        forms := forms.push (← wrapper f ps host.toString true)
+        forms := forms.push bridges[f]!
       else
         let xs := ps.toList.filterMap fun p =>
           if p.ty.isErased || p.ty.isVoid then none else some (variableName p.x)

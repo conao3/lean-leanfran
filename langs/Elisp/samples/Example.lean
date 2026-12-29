@@ -110,4 +110,39 @@ structure Config where
 def update (c : Config) : Config :=
   { c with ports := c.ports.mergeSort, active := c.hidden, hidden := !c.active }
 
+/-- Return the next byte, wrapping at 255. -/
+def nextByte (x : UInt8) := x + 1
+def subWord (x : UInt16) := x - 1
+def shiftWord (x : UInt32) := (x <<< 35) ^^^ x
+def mulWord (x : UInt64) := x * 3
+def flipWord (x : USize) := ~~~x
+def addSigned (x : Int8) := x + 1
+def negSigned (x : Int16) := -x
+def shiftSigned (x : Int32) := x >>> 33
+def divSigned (x y : Int64) := x / y
+def widenSigned (x : ISize) := x.toInt
+def code (c : Char) := c.toNat
+def doubleFloat (x : Float) := x + x
+def keepUnit (x : Unit) := x
+def index (x : Fin 5) := x.val
+def maybeFlag (x : Option Bool) := x
+def outcome (x : Except String (Nat × Bool)) := x
+def appendIndex (xs : Array Int8) := (xs.map fun x => x + 1).push (Int8.ofNat xs.size)
+def appendByte (xs : ByteArray) := xs.push xs.size.toUInt8
+
+structure Interval where
+  lo : Nat
+  hi : Nat
+  ordered : lo ≤ hi
+
+def span (r : Interval) := r.hi - r.lo
+def positive (n : { n : Nat // n > 0 }) := n
+
+mutual
+  @[noinline] partial def ping (n acc : Nat) : Nat :=
+    if n = 0 then acc else pong (n - 1) (acc + 2)
+  @[noinline] partial def pong (n acc : Nat) : Nat :=
+    if n = 0 then acc else ping (n - 1) (acc + 3)
+end
+
 end Example

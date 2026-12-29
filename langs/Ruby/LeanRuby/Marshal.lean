@@ -34,7 +34,12 @@ private def variant (v : Variant) : String :=
   let trivial := (v.trivial?.map toString).getD "nil"
   s!"RT::Variant.new({quoteRuby v.ident}, {v.tag}, {v.objCount}, {v.scalarSize}, {trivial}, {fields}, {proofs})"
 
-def publicSource (env : Environment) (m : PublicModule) (ir : Emit.Output) (hosts : Array PublicFn) : String := Id.run do
+private def docComment (env : Environment) (name : Name) : CoreM String := do
+  let some doc ← Lean.findDocString? env name | return ""
+  return String.join ((doc.trimAscii.toString.splitOn "\n").map fun line =>
+    if line.isEmpty then "#\n" else "# " ++ line ++ "\n")
+
+def publicSource (env : Environment) (m : PublicModule) (ir : Emit.Output) (hosts : Array PublicFn) : CoreM String := do
   let mut out := "RT = ::Leanfran::RT\n" ++ ir.source
   for ((spec, i, sym), f) in ir.bridges.zip hosts do
     let params := array ((f.sig.params.zip f.target.params).filterMap fun (arg, p) =>
@@ -54,7 +59,7 @@ def publicSource (env : Environment) (m : PublicModule) (ir : Emit.Output) (host
       | .record v => ("record", #[v])
       | .enumeration vs => ("enum", vs)
       | .sum vs => ("sum", vs)
-    out := out ++ s!"RT.define_type(self, :{t.ident}, :{kind}, {array (vs.map variant)})\n"
+    out := out ++ (← docComment env t.lean) ++ s!"RT.define_type(self, :{t.ident}, :{kind}, {array (vs.map variant)})\n"
   for f in m.functions do
     let params := array ((f.sig.params.zip f.target.params).map fun (arg, p) =>
       match arg with
@@ -65,7 +70,7 @@ def publicSource (env : Environment) (m : PublicModule) (ir : Emit.Output) (host
         s!"[Internal.method(:{ir.method ``IO.Error.toString}), {borrow}]"
       else "nil"
     out := out ++ s!"RT.define_spec(self, {quoteRuby f.source.toString}, Internal.method(:{ir.original f.target.name}), {params}, {descriptor f.sig.result})\n"
-    out := out ++ s!"RT.define_function(self, :{f.ident}, Internal.method(:{ir.method f.target.name}), {params}, {descriptor f.sig.result}, {f.sig.est}, {error})\n"
+    out := out ++ (← docComment env f.source) ++ s!"RT.define_function(self, :{f.ident}, Internal.method(:{ir.method f.target.name}), {params}, {descriptor f.sig.result}, {f.sig.est}, {error})\n"
   return out
 
 end LeanRuby

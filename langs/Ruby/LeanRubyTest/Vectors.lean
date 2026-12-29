@@ -40,6 +40,14 @@ def modulus (x y : Int) := x % y
 def signed (x : Int) := (x.toISize + 1).toInt
 def unsigned (x : Nat) := (x.toUSize + 1).toNat
 def rounded (x y : Float32) := ((x + y) - x).toBits
+/-- A byte offset. -/
+structure Offset where
+  value : Nat
+
+/-- Advance one UTF-8 character.
+Positions past the end advance by one byte. -/
+def advance (s : String) (i : Nat) := (String.Pos.Raw.next s ⟨i⟩).byteIdx
+
 def hashText (s : String) := mixHash (hash s) 0xffffffffffffffff
 def literal := "#{raise} #@foo #$x \x00\"\\日本🍎"
 def base (x : Nat) : BaseIO Nat := pure (x + 1)

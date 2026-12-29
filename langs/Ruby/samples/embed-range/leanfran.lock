@@ -4,16 +4,16 @@
   "languages": {
     "ruby": {
       "inputs": {
-        "compiler": "1/4.37.1",
+        "compiler": "2/4.37.1",
         "library": "9c5432e1a9d00c8bab75f918acf5ba92c884061097dbcb841c1fe651d38fe1c8",
-        "host": "5d179ca84c3753677c15b6249f2ba809e1ee2dcfd7b41124ad52186cd836673f",
+        "host": "3e66af49f719aace6b6a4707367d3fbf1fb5d3c940f264f77d1c00839b3a8610",
         "proofs": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
       },
       "blocks": [
         {
           "name": "range_check",
           "source": "main.rb",
-          "hash": "324b023079e29c0182a6f98eb7f66225034054d016bdb7036b4f9a29aeea4f9d"
+          "hash": "455f91c3e9d8370c3b1c4e0497f8cb057219a3677d2a43132f7b70a3d414ab0d"
         }
       ],
       "theorems": [],

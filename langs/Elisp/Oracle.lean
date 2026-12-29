@@ -58,3 +58,31 @@ def main : IO Unit := do
     let c := update ⟨"host", [3, 1, 2], limits, true, true⟩
     IO.println s!"{c.name} {c.ports[0]!} {c.active} {c.hidden}"
     if let some (a, b) := c.limits then IO.println s!"{a} {b}"
+
+  IO.println (nextByte 255)
+  IO.println (subWord 0)
+  IO.println (shiftWord 0x80000001)
+  IO.println (mulWord 0xffffffffffffffff)
+  IO.println (flipWord 1)
+  IO.println (addSigned 127)
+  IO.println (negSigned (-32768))
+  IO.println (shiftSigned (-9))
+  for y in [-1, 0, 3] do IO.println (divSigned (-9223372036854775808) y)
+  IO.println (widenSigned (-1))
+  IO.println (code '🙂')
+  IO.println (doubleFloat 1.25 == 2.5)
+  IO.println (keepUnit ())
+  IO.println (index 4)
+  for x in [none, some false, some true] do
+    match maybeFlag x with
+    | none => IO.println "none"
+    | some b => IO.println b
+  for x in [Except.error "failed", .ok (3, false)] do
+    match outcome x with
+    | .error msg => IO.println msg
+    | .ok (n, b) => IO.println s!"{n} {b}"
+  for x in appendIndex #[-128, 127] do IO.println x
+  for x in (appendByte ⟨#[0, 255]⟩).data do IO.println x
+  IO.println (span ⟨2, 5, by decide⟩)
+  IO.println (positive ⟨7, by decide⟩).val
+  IO.println (ping 50001 0)
