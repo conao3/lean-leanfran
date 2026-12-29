@@ -18,6 +18,9 @@ structure Settings where
   packagesDir? : Option FilePath := none
   proved : Bool := false
 
+def Settings.exportDir? (s : Settings) : Option String :=
+  (s.config.getObjValAs? String "export-lean-dir").toOption
+
 structure Failure where
   code : UInt32
   message : String := ""
@@ -437,6 +440,7 @@ instance : FromJson Translation where
 
 inductive Status where
   | proved
+  | replaced
   | «sorry»
   | axioms
   | missing
@@ -448,10 +452,11 @@ inductive Status where
   deriving DecidableEq, Repr, Inhabited
 
 def Status.all : Array Status :=
-  #[.proved, .sorry, .axioms, .missing, .mismatch, .failed, .unextracted, .stale, .removed]
+  #[.proved, .replaced, .sorry, .axioms, .missing, .mismatch, .failed, .unextracted, .stale, .removed]
 
 def Status.name : Status → String
   | .proved => "proved"
+  | .replaced => "replaced"
   | .sorry => "sorry"
   | .axioms => "axioms"
   | .missing => "missing"

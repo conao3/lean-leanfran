@@ -27,6 +27,7 @@ def axiomStatus (axioms : Array Name) : Status :=
   else .axioms
 
 structure Policy where
+  lang : String := ""
   library : Array Name
   models : Array Name
   replay : Bool := true
@@ -437,8 +438,26 @@ def TheoremJudgement.text (j : TheoremJudgement) : String :=
     | _ => ""
   s!"{moduleFile j.module}:{j.position.line}:{j.position.column}: error: {j.name}: {j.status}{reason}"
 
+private def replaced (env : Environment) (lang : String) (name : Name) : Bool := Id.run do
+  if (Compiler.getImplementedBy? env name).isSome then return true
+  let twin := Compiler.mkUnsafeRecName name
+  if env.contains twin && ((declRangeExt.find? (level := .exported) env twin).isSome ||
+      (declRangeExt.find? (level := .server) env twin).isSome) then return true
+  let some data := getExternAttrData? env name | return false
+  let [.standard `all symbol] := data.entries | return true
+  let schemes := match lang with
+    | "python" => [lang, "py"]
+    | "rust" => [lang, "rs"]
+    | "typescript" => [lang, "ts"]
+    | "clojure" => [lang, "clj", "clj&"]
+    | _ => [lang]
+  return lang.isEmpty || !schemes.any fun scheme =>
+    (symbol.dropPrefix? (scheme ++ ":")).any fun target => !target.isEmpty
+
 def checkDeclaration (judge : Judge) (module : Name) (d : Declaration) : MetaM (Option TheoremJudgement) := do
   let name := (privateToUserName? d.name).getD d.name |>.replacePrefix module .anonymous
+  if !judge.toolchain.contains module && d.values.any (replaced (← getEnv) judge.policy.lang) then
+    return some {module, name, status := .replaced, position := d.position}
   if judge.policy.replay then
     for thm in d.theorems do
       if let some detail ← rejection judge (← getEnv) thm then
@@ -480,7 +499,7 @@ def runTheorems (lang : String) (policy : Policy) (parsed : Cli.Parsed) : IO UIn
   let modules ← match moduleNames parsed with
     | .ok modules => pure modules
     | .error message => return ← Cli.Exit.usageError s!"leanfran --lang {lang} theorems check" message
-  match ← judgeTheorems policy modules ((parsed.many "--search-path").map FilePath.mk) with
+  match ← judgeTheorems {policy with lang} modules ((parsed.many "--search-path").map FilePath.mk) with
   | .error module => Cli.Exit.fail Cli.Exit.content (Module.missingOlean module)
   | .ok judged =>
     if parsed.get? "--output" == some "json" then IO.println (toJson judged).compress

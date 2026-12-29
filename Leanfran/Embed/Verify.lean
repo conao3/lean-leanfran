@@ -121,7 +121,7 @@ structure Outcome where
   translation? : Option (Scan × Translation) := none
 
 def obligations (backend : Backend) (ctx : Context) (state : backend.State) (scan : Scan) (synced : Sync.Result)
-    (require : Bool) : ExceptT Failure IO Outcome := do
+    (require json : Bool) : ExceptT Failure IO Outcome := do
   if scan.functions.isEmpty then
     return {code := 0, section? := none}
   let translation ← Sync.translate backend ctx state scan synced
@@ -151,7 +151,8 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
     | some t =>
       if let some error := t.error then errors := errors.insert f.id error
   let outputs : Std.HashSet String := .ofList ((translation.modules ++ translation.aggregates).toList.map (·.module))
-  let proofImports : Std.HashMap String (Array String) := .ofList (proofs.toList.map fun (m, _, t) => (m, imports t))
+  let proofImports : Std.HashMap String (Array String) :=
+    .ofList (← proofs.toList.mapM fun (m, _, t) => return (m, ← imports t))
   let modelRoots : Std.HashSet String := .ofList (outputs.toList.filterMap (·.splitOn "." |>.head?))
   let otherLanguages : Std.HashSet String := .ofList
     (backend.languages.filter (·.name != backend.lang) |>.flatMap (·.modules)).toList
@@ -288,9 +289,17 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
       | .ok checked => pure checked
       | .error _ => throw (.environment s!"invalid obligations check response: {output.stdout}")
     unless checked.size == refs.size do throw (.environment s!"invalid obligations check response: {output.stdout}")
-    for ((id, model, _), j) in refs.zip checked do
+    let mut pending : Std.HashMap (String × String) String := {}
+    for (id, model, label) in refs do
+      if pending.contains (model, label) then throw (.environment s!"duplicate obligation {model} [{label}]")
+      pending := pending.insert (model, label) id
+    for j in checked do
+      let .ok model := j.getObjValAs? String "model" | throw (.environment "missing obligation model")
       let o : LockObligation ← Sync.ofExcept ((fromJson? j).mapError fun message =>
         .environment s!"invalid obligations check response: {message}")
+      let some id := pending[(model, o.label)]?
+        | throw (.environment s!"unexpected obligation {model} [{o.label}]")
+      pending := pending.erase (model, o.label)
       let specs := (j.getObjValAs? (Array Json) "specs").toOption.getD #[]
       replaced := replaced.insert (id, o.label) <| (csimp id o.label).filterMap fun c => specs.findSome? fun s =>
         match s.getObjValAs? String "spec", s.getObjValAs? String "module" with
@@ -325,7 +334,8 @@ def obligations (backend : Backend) (ctx : Context) (state : backend.State) (sca
       dependencies := (t.map (·.dependencies)).getD #[], obligations
       csimp := f.labels.qsort (· < ·) |>.flatMap fun label => replaced.getD (f.id, label) #[]
       data := (t.map (·.data)).getD (Json.mkObj [])} : LockFunction)
-  for row in rows do IO.println row.text
+  unless json do
+    for row in rows do IO.println row.text
   if code != 0 then Cli.Exit.message "obligations did not pass check"
   return {
     code, section? := some {inputs := ← inputs backend scan proofs, functions := entries}

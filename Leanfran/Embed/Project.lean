@@ -75,7 +75,7 @@ def replaceFile (dest : FilePath) (bytes : ByteArray) : IO Unit := do
     handle.flush
     IO.FS.rename temp dest
   catch error =>
-    try IO.FS.removeFile temp catch _ => pure ()
+    IO.FS.removeFile temp
     throw error
 
 partial def findUp (file : String) (dir : FilePath) : IO (Option FilePath) := do

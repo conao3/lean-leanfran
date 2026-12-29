@@ -190,8 +190,9 @@ private def embedTable (languages : Array Language) (table : Toml.Table) : Read 
       | failKey lang value.ref
           s!"'{lang}' is not a language of [embed]; expected {", ".intercalate (languages.map (·.name)).toList}"
     let .table _ table := value | failAt value.ref s!"'{lang}' must be a table ([embed.{lang}])"
-    known table (language.keys.map (·.name)).toList
-    for key in language.keys do
+    let keys := language.keys.push {name := "export-lean-dir", kind := .outputDir}
+    known table (keys.map (fun key => key.name)).toList
+    for key in keys do
       if let some value := table.find? (.mkSimple key.name) then checkKey key value
     return {lang, config := json value}
 

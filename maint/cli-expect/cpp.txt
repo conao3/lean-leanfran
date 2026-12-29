@@ -55,7 +55,7 @@ leanfran	status	stderr	254	leanfran: no leanfran.toml or CMakeLists.txt in {any}
 leanfran	check --require all	stderr	252	leanfran: expected '--require proved', got '--require all'
 leanfran	status --output xml	stderr	252	leanfran: expected '--output json|text', got '--output xml'
 leanfran	status --output	stderr	252	leanfran: missing value for '--output'
-leanfran	check --output json	stderr	252	leanfran: unknown option '--output' for check
+leanfran	check --output json	stderr	254	leanfran: no leanfran.toml or CMakeLists.txt in {any} or a directory above it
 leanfran	obligations check --help	stdout	0	usage: leanfran --lang cpp obligations check [options]
 leanfran	obligations check	stderr	252	leanfran: --modules is required
 leanfran	obligations check --modules A	stderr	252	leanfran: --obligations is required

@@ -113,6 +113,9 @@ def obligationsCheck (file : String) (modules : List String) : IO UInt32 := do
     | "block" => judgement "failed" (failure "rejected" "FakeBlocks/Alpha.lean" 1 4)
     | "unplaced" => judgement "unextracted" [("detail", toJson "no statement")]
     | _ => judgement "proved" [("axioms", toJson #["propext"])]
+  let results := if (← IO.getEnv "LEANFRAN_FAKE_WRONG_MODEL").isSome then
+      results.map fun r => r.setObjVal! "model" "Unexpected"
+    else results.reverse
   IO.println (Json.arr results).compress
   return 0
 

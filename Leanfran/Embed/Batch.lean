@@ -91,9 +91,12 @@ def run (generateArgs : Array String) (ctx : Context) (blocks : Array Block)
   let summaries ← match Module.readSummaries child.stdout with
     | .ok summaries => pure summaries
     | .error _ => return .error child.failed
+  if summaries.size > blocks.size then return .error (.environment "unexpected extra module summary")
   let mut generated := #[]
   for (block, i) in blocks.zipIdx do
     let some summary := summaries[i]? | return .error child.failed
+    unless summary.module == block.module.toName.toString do
+      return .error (.environment s!"expected module {block.module}, got {summary.module}")
     if let some error := summary.error then
       return .error {code := if error.code == 254 then 254 else 255, message := s!"{block.name}: {error.message}"}
     if reportsSkipped block then

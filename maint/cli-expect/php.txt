@@ -45,7 +45,7 @@ leanfran	status --require all	stderr	252	leanfran: expected '--require proved', 
 leanfran	status --dir missing	stderr	254	leanfran: not a directory: missing
 leanfran	status --output xml	stderr	252	leanfran: expected '--output json|text', got '--output xml'
 leanfran	status --output	stderr	252	leanfran: missing value for '--output'
-leanfran	check --output json	stderr	252	leanfran: unknown option '--output' for check
+leanfran	check --output json	stderr	254	leanfran: no leanfran.toml or composer.json in {any} or a directory above it
 leanfran	module generate --module-name A --output-dir d	stderr	252	leanfran: '--output-dir' requires '--php-namespace'
 leanfran	module generate --module-name A --output-dir d --php-namespace N --class C	stderr	252	leanfran: '--output-dir' cannot be used with '--class'
 leanfran	module generate --module-name A --output-dir d --php-namespace N --internal-only	stderr	252	leanfran: '--output-dir' cannot be used with '--internal-only'

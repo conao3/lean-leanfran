@@ -4,10 +4,8 @@ open Lean System
 
 namespace Leanfran.Embed.Models
 
-def imports (text : String) : Array String :=
-  (text.splitOn "\n").toArray.filterMap fun line =>
-    let line := (line.dropPrefix "public ").toString
-    if line.startsWith "import " then some (line.drop "import ".length).trimAscii.toString else none
+def imports (text : String) : IO (Array String) := do
+  return (← parseImports' text "<module>").imports.map (fun i => i.module.toString)
 
 def lake (ctx : Context) (args : Array String) : IO (UInt32 × String) := do
   if args[0]? == some "build" then Support.seed ctx
@@ -127,8 +125,9 @@ def build (backend : Backend) (ctx : Context) (translation : Translation) (modul
   for m in modules do
     let mut m := m
     let mut pending := true
-    let mut problem? := (imports m.text).findSome? (fun i => failed[unquote i]?)
-    let depBatchFailed := (imports m.text).any fun i =>
+    let deps ← imports m.text
+    let mut problem? := deps.findSome? (fun i => failed[unquote i]?)
+    let depBatchFailed := deps.any fun i =>
       let u := unquote i
       moduleSet.contains u && !batchOk.contains u
     if problem?.isNone && !batchFailed.isEmpty && !batchHasExternalFailure &&
