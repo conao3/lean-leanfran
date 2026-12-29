@@ -87,13 +87,17 @@ private def versionOf (cmd : String) (marker : String) (cwd : Option FilePath :=
 def checkLake (lake : String) (cwd : Option FilePath := none) : IO (Except Failure Unit) :=
   versionOf lake s!"Lean version {Lean.versionString})" cwd
 
-def checkVersions (ctx : Context) : IO (Except Failure Unit) := do
-  let toolchain := ctx.root / "lean-toolchain"
+def checkToolchain (root : FilePath) : IO (Except Failure Unit) := do
+  let toolchain := root / "lean-toolchain"
   if ← toolchain.pathExists then
     let text := (← IO.FS.readFile toolchain).trimAscii.toString
     let expected := s!"leanprover/lean4:v{Lean.versionString}"
     unless text == expected do
       return .error (.environment s!"{toolchain} selects {text}, but leanfran was built with {expected}")
+  return .ok ()
+
+def checkVersions (ctx : Context) : IO (Except Failure Unit) := do
+  if let .error failure ← checkToolchain ctx.root then return .error failure
   if let .error failure ← versionOf "lean" s!"version {Lean.versionString}," then return .error failure
   checkLake ctx.lake
 
