@@ -8,6 +8,16 @@
                     [x_1]
                     (let [x_2 1] (leanfran.runtime/lean_nat_add x_1 x_2)))
 
+(leanfran.runtime/register-type! "LeanCljEmbed.Leanfran.TranslateMoreTest.Types.Account"
+                                 {:kind :struct
+                                  :module "LeanCljEmbed.Leanfran.TranslateMoreTest.Types"
+                                  :tag 0
+                                  :size 3
+                                  :ssize 0
+                                  :fields [[:owner [:obj 0] :string]
+                                           [:balance [:obj 1] :nat]
+                                           [:nickname [:obj 2] [:option :string]]]})
+
 (clojure.core/defn ^{:lean/name "LeanCljEmbed.Leanfran.TranslateMoreTest.Types.fee" :lean/params [:nat] :lean/result :nat :lean/module "LeanCljEmbed.Leanfran.TranslateMoreTest.Types"} fee
                    [a0]
                    (leanfran.runtime/to-clj :nat

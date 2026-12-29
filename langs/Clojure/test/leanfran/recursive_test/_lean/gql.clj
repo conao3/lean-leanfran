@@ -40,7 +40,12 @@
          lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-_leanfran_dec-d1
          lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-_leanfran_dec-d2
          lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-_leanfran_dec-d3
-         lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-_leanfran_dec-d4)
+         lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-_leanfran_dec-d4
+         lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-_leanfran_dec-d5)
+
+(clojure.core/defn- lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-_leanfran_dec-d5
+                    [x_1]
+                    (let [x_2 0] (leanfran.runtime/lean_nat_dec_lt x_2 x_1)))
 
 (clojure.core/defn- lean--LeanCljEmbed-Leanfran-RecursiveTest-Gql-_leanfran_dec-d4
                     [x_1]
