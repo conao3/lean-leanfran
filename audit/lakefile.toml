@@ -1,0 +1,41 @@
+name = "leanfran-audit"
+defaultTargets = ["Audit"]
+
+[[require]]
+name = "leanassay"
+git = "https://github.com/conao3/lean-leanassay"
+rev = "v0.4.0"
+
+[[lean_lib]]
+name = "Leanfran"
+
+[[lean_lib]]
+name = "LeanSql"
+
+[[lean_lib]]
+name = "LeanDynamo"
+
+[[lean_lib]]
+name = "LeanVerilog"
+
+[[lean_lib]]
+name = "Clj"
+
+[[lean_lib]]
+name = "LeanCSharpLib"
+
+[[lean_lib]]
+name = "LeanSwiftLib"
+
+[[lean_lib]]
+name = "LeanZigLib"
+
+[[lean_lib]]
+name = "LeanDartLib"
+
+[[lean_lib]]
+name = "LeanTsLib"
+
+[[lean_lib]]
+name = "Audit"
+globs = ["Audit.+"]
