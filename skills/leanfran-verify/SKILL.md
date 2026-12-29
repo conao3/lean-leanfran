@@ -79,14 +79,14 @@ Confirm:
 
 ### 5. Audit theorem strength with `lean-leanassay` (prevent weak specs)
 
-A passing proof proves nothing if the specification is vacuous or trivially satisfied by broken implementations. Add a pinned `conao3/lean-leanassay` commit to `audit/lakefile.toml` and run `#assay` on key definitions (`lake -d audit build --wfail`):
+A passing proof proves nothing if the specification is vacuous or trivially satisfied by broken implementations. Add a pinned `conao3/lean-leanassay` release to `audit/lakefile.toml` and run `#assay` on key definitions (`lake -d audit build --wfail`):
 
 ```toml
 # lakefile.toml
 [[require]]
 name = "leanassay"
 git = "https://github.com/conao3/lean-leanassay"
-rev = "da091b2d76c449ecb2894de1e7f9650c5a2edb0f"
+rev = "v0.4.0"
 ```
 
 ```lean
