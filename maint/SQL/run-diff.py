@@ -125,22 +125,26 @@ def fragments(cli, sql_dir, oracle, funcs, td, dialect):
         for mode in modes:
             path = os.path.join(td, f"{f['name']}.{mode}.sql")
             paths[mode][f["name"]] = path
-            jobs.append({
-                "module": oracle["module"],
-                "namespace": oracle["namespace"],
-                "roots": [f["lean"]],
-                "dialect": dialect,
-                "mode": mode,
-                "output_file": path,
-            })
+            jobs.append(
+                {
+                    "module": oracle["module"],
+                    "namespace": oracle["namespace"],
+                    "roots": [f["lean"]],
+                    "dialect": dialect,
+                    "mode": mode,
+                    "output_file": path,
+                }
+            )
     batch = os.path.join(td, "batch.json")
     with open(batch, "w", encoding="utf-8") as fh:
         json.dump(jobs, fh)
-    summary = json.loads(run_leanfran(cli, sql_dir, ["module", "generate", "--batch", batch]))
+    summary = json.loads(
+        run_leanfran(cli, sql_dir, ["module", "generate", "--batch", batch])
+    )
     assert len(summary) == len(jobs)
     names = {}
     for job, item in zip(jobs, summary):
-        info, = item["data"]["functions"]
+        (info,) = item["data"]["functions"]
         body = extract_sql_body(job["output_file"])
         assert info["bytes"] == len(body.encode("utf-8"))
         names[info["name"]] = [p["name"] for p in info["params"]]
@@ -176,7 +180,9 @@ def test_postgres(cli, sql_dir, oracle):
         with open(out_sql, "r", encoding="utf-8") as fh:
             ddl = fh.read()
         run_psql(ddl)
-        expr_paths, check_paths, param_names = fragments(cli, sql_dir, oracle, funcs, td, "postgresql")
+        expr_paths, check_paths, param_names = fragments(
+            cli, sql_dir, oracle, funcs, td, "postgresql"
+        )
         checked = 0
 
         total_table = 0
@@ -237,10 +243,14 @@ def test_postgres(cli, sql_dir, oracle):
             out = run_psql("\n".join(lines) + "\n")
             got = [line.split("\t") for line in out.splitlines() if line]
             n = len(all_rows)
-            assert got[n:2*n] == got[:n], f"PG expr mismatch in {fn}"
+            assert got[n : 2 * n] == got[:n], f"PG expr mismatch in {fn}"
             if fn in check_paths:
-                expected = [[str(i)] for i, row in enumerate(all_rows) if row["expected"].get("bool")]
-                assert got[2*n:] == expected, f"PG CHECK mismatch in {fn}"
+                expected = [
+                    [str(i)]
+                    for i, row in enumerate(all_rows)
+                    if row["expected"].get("bool")
+                ]
+                assert got[2 * n :] == expected, f"PG CHECK mismatch in {fn}"
             got = got[:n]
             assert len(got) == len(all_rows), (
                 f"PG row count mismatch in {fn}: {len(got)} vs {len(all_rows)}"
@@ -466,7 +476,9 @@ def test_sqlite(cli, sql_dir, oracle):
     assert ver.startswith("3."), f"Expected SQLite 3.x, got {ver!r}"
     funcs = [f for f in oracle["functions"] if "sqlite" in f["dialects"]]
     with tempfile.TemporaryDirectory(prefix="lfsql_litediff_") as td:
-        expr_paths, check_paths, param_names = fragments(cli, sql_dir, oracle, funcs, td, "sqlite")
+        expr_paths, check_paths, param_names = fragments(
+            cli, sql_dir, oracle, funcs, td, "sqlite"
+        )
         db = os.path.join(td, "diff.db")
         total_table = 0
         total_lit = 0
@@ -577,7 +589,9 @@ def test_sqlite(cli, sql_dir, oracle):
             if fn in check_paths and pnames:
                 chk_sql = extract_sql_body(check_paths[fn])
                 ctbl = f"t_chk_{idx}"
-                ccols = ["[true] INTEGER DEFAULT 0"] + [f"[{pn}] COLLATE NOCASE" for pn in pnames]
+                ccols = ["[true] INTEGER DEFAULT 0"] + [
+                    f"[{pn}] COLLATE NOCASE" for pn in pnames
+                ]
                 cnames = ", ".join(f"[{pn}]" for pn in pnames)
                 run_sqlite3(
                     db,

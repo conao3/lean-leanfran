@@ -75,7 +75,10 @@ def filters(service, batch: list[Vector]) -> list[str]:
         service.put_item(TableName="t", Item={KEY: key} | vector.item)
         names = condition["ExpressionAttributeNames"]
         values = condition.get("ExpressionAttributeValues", {})
-        options = {"TableName": "t", "FilterExpression": condition["ConditionExpression"]}
+        options = {
+            "TableName": "t",
+            "FilterExpression": condition["ConditionExpression"],
+        }
         scan = service.scan(
             **options,
             ExpressionAttributeNames=names,
@@ -89,7 +92,9 @@ def filters(service, batch: list[Vector]) -> list[str]:
         )
         for operation, result in (("Scan", scan), ("Query", query)):
             if result["Count"] != int(vector.expected):
-                failures.append(f"{vector}: {operation} returned {result['Count']}, Lean {vector.expected}")
+                failures.append(
+                    f"{vector}: {operation} returned {result['Count']}, Lean {vector.expected}"
+                )
     return failures
 
 
@@ -108,7 +113,9 @@ def write(batch: list[Vector], reads: list[Vector]) -> list[str]:
             AttributeDefinitions=[{"AttributeName": KEY, "AttributeType": "S"}],
             BillingMode="PAY_PER_REQUEST",
         )
-        return filters(service, reads) + conditional_writes(service, "t", KEY, "", batch)
+        return filters(service, reads) + conditional_writes(
+            service, "t", KEY, "", batch
+        )
 
 
 def main() -> int:
@@ -133,10 +140,17 @@ def main() -> int:
             assert {v.expected for v in nested} == {True, False}
             for branch in conditions["Operations.withinLimit"]["branches"]:
                 text = branch["conditionExpression"]
-                assert text.startswith("attribute_type(#profile, :v0) AND attribute_type(#profile.#limits, :v0) AND ")
-                assert branch["expressionAttributeValues"][":v0"]["expr"] == {"const": {"S": "M"}}
+                assert text.startswith(
+                    "attribute_type(#profile, :v0) AND attribute_type(#profile.#limits, :v0) AND "
+                )
+                assert branch["expressionAttributeValues"][":v0"]["expr"] == {
+                    "const": {"S": "M"}
+                }
                 assert "#profile.#limits.#remaining" in text
-                assert "profile.limits.remaining" in branch["expressionAttributeNames"].values()
+                assert (
+                    "profile.limits.remaining"
+                    in branch["expressionAttributeNames"].values()
+                )
         batches = [written[i::jobs] for i in range(jobs)]
         filters_by_job = [reads[i::jobs] for i in range(jobs)]
         for found in pool.map(write, batches, filters_by_job):
