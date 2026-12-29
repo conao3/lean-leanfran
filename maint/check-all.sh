@@ -151,9 +151,9 @@ remove_tree() {
     local tree=$work/$1
     [[ -e $tree ]] || return 0
     chmod -R u+w "$tree" 2>/dev/null || true
-    git worktree remove --force --force "$tree" 2>/dev/null || {
+    "$flock" "$work/worktree.lock" git worktree remove --force --force "$tree" 2>/dev/null || {
         rm -rf "$tree"
-        git worktree remove --force --force "$tree" 2>/dev/null || true
+        "$flock" "$work/worktree.lock" git worktree remove --force --force "$tree" 2>/dev/null || true
     }
 }
 # Each unit leads a process group. The scripts in it stop their own children after TERM.
@@ -222,7 +222,7 @@ EOF
 # server that outlives them would keep it.
 run_unit() {
     local name=$1 lock=${2:-} tree=$work/$1
-    git -c core.hooksPath=/dev/null worktree add --quiet --detach "$tree" "$commit" || return
+    "$flock" "$work/worktree.lock" git -c core.hooksPath=/dev/null worktree add --quiet --detach "$tree" "$commit" || return
     if [[ ${flags[$name]} != *' source '* ]]; then
         mkdir "$tree/.lake" && cp -a --reflink=auto "$work/lake-build" "$tree/.lake/build" || return
         export LEANFRAN_COMPILER_BUILT=1
