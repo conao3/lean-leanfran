@@ -8,9 +8,9 @@ BIN := .lake/build/bin
 
 build:
 ifeq ($(LEANFRAN_COMPILER_BUILT),)
-	lake -d ../.. build leanfran
+	stdbuf -oL lake -d ../.. build -v leanfran
 endif
-	lake build LeanDynamoTest leanfran-dynamodb-dev dynamodb-core-test dynamodb-oracle dynamodb-samples-oracle
+	stdbuf -oL lake build -v LeanDynamoTest leanfran-dynamodb-dev dynamodb-core-test dynamodb-oracle dynamodb-samples-oracle
 
 test-core: build
 	$(BIN)/dynamodb-core-test
@@ -34,7 +34,7 @@ check-verify: build
 check-cli: build
 	CLI="$(CLI)" $(MAINT)/test-reject.sh
 	$(CLI) --lang dynamodb module generate --help
-	$(CLI) --lang dynamodb --generator-version | grep -Fx 1
+	$(CLI) --lang dynamodb --generator-version | grep -Fx 2
 
 check: format-check test check-samples check-verify check-cli
 

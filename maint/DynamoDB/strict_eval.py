@@ -11,7 +11,7 @@ from decimal import Decimal
 from typing import Any
 
 Value = tuple[str, Any]
-TOKEN = re.compile(r"\s*(<>|<=|>=|[=<>(),]|[#:][A-Za-z0-9_]+|[A-Za-z_]+)")
+TOKEN = re.compile(r"\s*(<>|<=|>=|[=<>(),.]|[#:][A-Za-z0-9_]+|[A-Za-z_]+)")
 COMPARATORS = {"=", "<>", "<", "<=", ">", ">="}
 FUNCTIONS = {
     "attribute_exists": 1,
@@ -40,6 +40,8 @@ def read(value: dict[str, Any]) -> Value:
         if len(number.normalize().as_tuple().digits) > 38:
             raise Invalid(f"more than 38 significant digits: {data}")
         return kind, number
+    if kind == "M":
+        return kind, {key: read(child) for key, child in data.items()}
     if kind == "S":
         return kind, data.encode()
     if kind in ("SS", "NS", "BS"):
@@ -144,8 +146,24 @@ class Condition:
             if token not in self.names:
                 raise Invalid(f"undefined name {token}")
             self.used.add(token)
-            name = self.names[token]
-            return lambda item: item.get(name), None
+            path = [self.names[token]]
+            while self.peek() == ".":
+                self.take()
+                child = self.take()
+                if child not in self.names:
+                    raise Invalid(f"undefined name {child}")
+                self.used.add(child)
+                path.append(self.names[child])
+
+            def lookup(item):
+                current = ("M", item)
+                for key in path:
+                    if current is None or current[0] != "M":
+                        return None
+                    current = current[1].get(key)
+                return current
+
+            return lookup, None
         if token.startswith(":"):
             if token not in self.values:
                 raise Invalid(f"undefined value {token}")

@@ -105,6 +105,7 @@ end Scalar
 
 /-- `item` tells an attribute of the stored item from a request parameter. -/
 structure Param where
+  segments : Array String
   name : String
   leanType : String
   scalar : Scalar

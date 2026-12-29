@@ -187,4 +187,17 @@ def nested (count expected : Option Nat) (status wanted : Status) (flag on : Boo
   if on then count == expected && status == wanted
   else if flag then count.getD r ≤ r else status == .draft && expected.isSome
 
+structure Limits where
+  remaining : Option Nat
+  deriving Inhabited
+
+structure Profile where
+  limits : Limits
+  active : Bool
+  deriving Inhabited
+
+def withinLimit (profile : Profile) («profile.limits.remaining» : Nat) (asked : Limits) : Bool :=
+  let qty := asked.remaining.getD 0
+  profile.active && qty ≤ profile.limits.remaining.getD 0 && qty == «profile.limits.remaining»
+
 end Operations

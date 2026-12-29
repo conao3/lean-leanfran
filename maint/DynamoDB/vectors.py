@@ -124,6 +124,24 @@ def vectors(
     for function in oracle["functions"]:
         name = function["lean"]
         condition = conditions[name]
+        if name == "Operations.withinLimit":
+            for row in function["vectors"]:
+                profile, literal, asked = row["args"]
+                if int(literal["N"]) >= BOUND:
+                    continue
+                request = {"asked.remaining": native(asked["M"].get("remaining"))}
+                item = {"profile.limits.remaining": literal}
+                yield Vector(name, condition, request, item | {"profile": profile}, row["expected"], False)
+                if row["expected"]:
+                    yield Vector(name, condition, request, item, False, False)
+                    for bad in (
+                        {"N": "1"},
+                        {"M": {"active": {"BOOL": True}}},
+                        {"M": {"active": {"BOOL": True}, "limits": {"S": "x"}}},
+                        {"M": {"active": {"BOOL": True}, "limits": {"M": {"remaining": {"S": "1"}}}}},
+                    ):
+                        yield Vector(name, condition, request, item | {"profile": bad}, False, False)
+            continue
         items = {
             attribute["name"]: attribute for attribute in condition["itemAttributes"]
         }

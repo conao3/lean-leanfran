@@ -39,6 +39,17 @@ instance : Leanfran.Synth.Guards NodeId Graph where
       reject "joins values of different representations"
     | _, _ => return .choice c a b
 
+/-- Structure arguments use the same constructor layout as values built by the evaluator. -/
+inductive Input where
+  | leaf (idx : Nat)
+  | record (fields : Array Input)
+  deriving Inhabited
+
+partial def Input.value (leaf : Nat → Eval Value) : Input → Eval Value
+  | .leaf idx => leaf idx
+  | .record fields => do
+    return .data #[(← Build.constBool true, 0, ← fields.mapM (Input.value leaf))]
+
 private def projectScalar (type : Name) (i : Nat) (value : Value) : Eval Value := do
   if type == ``Decidable then return if i == 0 then value else .erased
   if value matches .unreachable then return value
