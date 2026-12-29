@@ -14,7 +14,7 @@ namespace LeanPython.Cli
 
 /-- Version of the generated code. Raise it when the emitted code changes; `leanfran --lang python sync`
     checks it and puts it into its cache keys. -/
-def generatorVersion : String := "9"
+def generatorVersion : String := "10"
 
 structure Data where
   modelModules : Array TypeModule
@@ -106,6 +106,9 @@ def moduleGenerate : Language Data := {
 
 def policy : Check.Policy := {library := #[`LeanPythonLib], models := #[`LeanPythonModel]}
 
+private def validPythonPath (path : String) : Bool :=
+  (path.splitOn ".").all fun part => !part.isEmpty && LeanPython.sanitize part == part
+
 /-- The module names of a table are those of Rust, which `Main.lean` passes. -/
 def generateBackend (defaultOutput : Name → String) : Leanfran.Generate.Backend := {
   lang := "python"
@@ -114,9 +117,13 @@ def generateBackend (defaultOutput : Name → String) : Leanfran.Generate.Backen
   allowTagKey := false
   caseInsensitiveOutput := false
   constant? := none
-  validateEntry := fun _ => pure ()
+  validateEntry := fun e => do
+    unless validPythonPath e.path do
+      Config.failAt e.pathRef s!"invalid Python package path '{e.path}'"
+    e.checkNames validPythonPath (fun name => s!"invalid Python module name '{name}'")
   defaultOutput := defaultOutput
-  validateOutput := fun _ => pure ()
+  validateOutput := fun m =>
+    unless validPythonPath m.output do throw s!"invalid Python module name '{m.output}'"
   outputOf := fun e m => .file (e.outDir / s!"{m.output}.py")
   ownedPaths := fun e modules => modules.flatMap fun m =>
     #[e.outDir / s!"{m.output}.py", e.outDir / s!"{m.output}.pyi"]

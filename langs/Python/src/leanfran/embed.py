@@ -17,7 +17,7 @@ import typing
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
-GENERATOR_VERSION = "9"
+GENERATOR_VERSION = "10"
 LEAN_VERSION = "4.37.1"
 
 

@@ -3,14 +3,14 @@
   "version": 1,
   "languages": {
     "python": {
-      "compiler": "9/4.37.1",
+      "compiler": "10/4.37.1",
       "require": [],
       "inputs": "",
       "blocks": [
         {
           "name": "step07.code:m",
           "source": "step07/code.py",
-          "hash": "842688ceeb85408553253594f48e96262810036b32cb49c46606e3aff7504e27",
+          "hash": "6addf8ff7a7d8ffd163e5a0e21df66565db196674b47f312123d8d650aba3aaf",
           "files": ["step07/_lean/step07__code__m.py", "step07/_lean/step07__code__m.pyi"]
         }
       ],

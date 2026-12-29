@@ -3,7 +3,7 @@
   "version": 1,
   "languages": {
     "python": {
-      "compiler": "9/4.37.1",
+      "compiler": "10/4.37.1",
       "require": [],
       "inputs": "8b9606258c4a5da1fbc5bd0bb783e9d97c1f325a6d0a3fe1bea3f6d99c926113",
       "blocks": [

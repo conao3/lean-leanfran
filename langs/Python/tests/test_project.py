@@ -474,3 +474,19 @@ def test_version_mismatch(tmp_path, var, name):
         r = run([command], tmp_path, env)
         assert r.returncode == 255, r.stderr
         assert f'compiler {name} "0.0.0"' in r.stderr
+
+
+@pytest.mark.parametrize(
+    ("path", "alias"),
+    [("pkg.class.api", "valid"), ("pkg..api", "valid"), ("pkg", "sub.for"), ("pkg", "3bad"), ("pkg", "bad-name")],
+)
+def test_generate_identifiers(tmp_path, path, alias):
+    (tmp_path / "leanfran.toml").write_text(
+        f'[[generate]]\nlang = "python"\nlake-dir = "."\noutput-dir = "out"\npath = "{path}"\n'
+        f'modules = [{{ name = "Example", as = "{alias}" }}]\n'
+    )
+    for args in (["config", "check"], ["generate"]):
+        result = subprocess.run([CLI, *args], cwd=tmp_path, capture_output=True, text=True, check=False)
+        assert result.returncode == 254
+        assert "invalid Python" in result.stderr
+    assert not (tmp_path / "out").exists()

@@ -1,6 +1,7 @@
 import enum
 import json
 import math
+from pathlib import Path
 
 import annotated_types as at
 import pydantic
@@ -23,6 +24,54 @@ def test_scalars(pub):
     assert pub.unit(None) is None
     assert pub.answer() == 42
     assert pub.big() == 2**100
+
+
+def test_byte_array(pub):
+    assert pub.readRef(42) == 42
+    assert pub.payloads([b"", b"\xff"]) == [b"", b"\xff"]
+    assert pub.appendByte(b"\x00", 255) == b"\x00\xff"
+    assert pub.appendByte.__doc__ == 'Append """ and a backslash \\ to the description.'
+    assert pub.Packet.__doc__ == "Binary data with a bounded tag."
+    assert pub.packetId.__doc__ is None
+    assert pub.packetId.lean.__doc__ is None
+    assert pub.appendByte.lean.__doc__ == pub.appendByte.__doc__
+    with pytest.raises(ValidationError):
+        pub.appendByte([1], 2)
+    packet = pub.Packet(data=b"\x00\xff", tag=2)
+    assert pub.packetId(packet) == packet
+    assert packet.model_dump()["data"] == b"\x00\xff"
+    for mode in ("validation", "serialization"):
+        schema = pub.Packet.model_json_schema(mode=mode)["properties"]["data"]
+        assert schema["items"] == {"type": "integer", "minimum": 0, "maximum": 255}
+        assert (schema["minItems"], schema["maxItems"]) == (1, 4)
+    assert json.loads(packet.model_dump_json()) == {"data": [0, 255], "tag": 2}
+    assert pub.Packet.model_validate_json(packet.model_dump_json()) == packet
+    for data in [[-1], [256], [True], [1.5], ["1"], "abc", [], [0] * 5]:
+        with pytest.raises(ValidationError):
+            pub.Packet.model_validate_json(json.dumps({"data": data, "tag": 2}))
+    stub = Path(pub.__file__).with_suffix(".pyi").read_text()
+    assert "def appendByte(data: bytes, n: UInt8) -> bytes" in stub
+    assert "data: Annotated[bytes, MinLen(1), MaxLen(4)]" in stub
+
+
+def test_fixed_width_bound_and_disjunction(pub):
+    data = pub.TaggedData(tag=3, chunks=[b"", b"\xff"])
+    assert pub.TaggedData.model_validate_json(data.model_dump_json()) == data
+    assert pub.taggedId(data) == data
+    assert pub.TaggedData.model_json_schema()["properties"]["tag"]["exclusiveMaximum"] == 4
+    for tag in (2, 4):
+        with pytest.raises(ValidationError):
+            pub.TaggedData(tag=tag, chunks=[])
+
+
+def test_conjunction(pub):
+    assert at.Ge(1) in pub.Packet.model_fields["tag"].metadata
+    assert at.Lt(10) in pub.Packet.model_fields["tag"].metadata
+    with pytest.raises(ValidationError):
+        pub.Packet(data=b"x", tag=10)
+    assert not pub.Impossible.model_fields["text"].metadata
+    with pytest.raises(ValidationError):
+        pub.Impossible(text="")
 
 
 def test_containers(pub):

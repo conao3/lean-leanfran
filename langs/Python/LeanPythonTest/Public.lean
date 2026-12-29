@@ -163,4 +163,34 @@ def partitionResults (xs : List (Except String Nat)) : Option (Except Unit (List
   if xs.isEmpty then none
   else some (.ok (xs.filterMap (fun | .ok v => some v | _ => none), xs.filterMap (fun | .error e => some e | _ => none)))
 
+/-- Binary data with a bounded tag. -/
+structure Packet where
+  data : ByteArray
+  tag : UInt8
+  valid : 0 < data.size ∧ data.size ≤ 4 ∧ 1 ≤ tag.toNat ∧ tag.toNat < 10
+
+def packetId (p : Packet) : Packet := p
+
+def payloads (xs : List ByteArray) : IO (List ByteArray) := pure xs
+
+def readRef (x : Nat) : BaseIO Nat := do
+  let ref ← IO.mkRef x
+  ref.get
+
+/-- Append """ and a backslash \ to the description. -/
+def appendByte (data : ByteArray) (n : UInt8) : BaseIO ByteArray := pure (data.push n)
+
+structure TaggedData where
+  tag : UInt8
+  chunks : List ByteArray
+  valid : tag < 260 ∧ (tag.toNat < 2 ∨ tag.toNat > 2)
+
+def taggedId (x : TaggedData) : TaggedData := x
+
+structure Impossible where
+  text : String
+  invalid : text.length < 0
+
+def impossibleId (x : Impossible) : Impossible := x
+
 end LeanPythonTest.Public
