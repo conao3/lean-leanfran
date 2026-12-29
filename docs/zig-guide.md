@@ -362,7 +362,7 @@ An edit of the function, of a function that it calls, of the block or of the pro
 LEANFRAN_RUNS=500 LEANFRAN_SEED=1 zig build run
 ```
 
-`LEANFRAN_RUNS` is the number of accepted inputs for each function, 200 by default, and `LEANFRAN_SEED` the seed, 1 by default. The first inputs are boundary values. An input that fails `requires` is discarded, and the test stops after 100 discards per requested run. The result is compared with the original Lean body, and then the postconditions are checked in the order of the source.
+`LEANFRAN_RUNS` is the number of accepted inputs for each function, 200 by default, and `LEANFRAN_SEED` the seed, 1 by default. The first inputs are boundary values. An input that fails `requires` is discarded, and the test fails if the total exceeds `100 * LEANFRAN_RUNS`. A test needs at least one function and a positive run count. The result is compared with the original Lean body, and then the postconditions are checked in the order of the source.
 
 `leanfran_testing` runs each function in a process of its own with `fork`, so a `@panic`, an overflow or an endless loop is a failure of that function only, as `failed: <reason>`. A `SafeAllocator` finds memory that a call does not free. A step of a check that takes longer than 10 seconds ends the process, whatever the function prints. Call `run` while the program has a single thread, because the child of a `fork` has no other thread. A failing input shrinks while the label, the reason and the way in which the function failed stay the same, so a wrong result does not replace a panic:
 

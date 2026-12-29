@@ -1,6 +1,7 @@
 // Parts of the runtime that a comparison with native code does not reach.
 
 #include "leanfran/rt.hpp"
+#include "leanfran/testing.hpp"
 
 #include <cstdio>
 #include <cstdlib>
@@ -81,6 +82,23 @@ void stops() {
     CHECK(sorry.error == "INTERNAL PANIC: executed 'sorry'\n");
 }
 
+void discard_limit() {
+    using namespace ::leanfran::testing;
+    const auto same = +[](int x) { return x; };
+    const auto allowed = requires_(+[](int x) { return x != 0; });
+    const auto checks = ::std::tuple{refines(same)};
+    using Test = internal::Test<int, decltype(allowed), decltype(checks), int>;
+    Test test{"same", 0, {"x"}, {}, same, allowed, checks};
+    const internal::Options options{INT32_MAX, 1, false, -1};
+    internal::State state{};
+    state.accepted = options.runs - 1;
+    state.rejected = options.runs * 100 - 1;
+    CHECK(test.search(options, state) == internal::Outcome::passed);
+    CHECK(state.rejected == options.runs * 100);
+    state.accepted = options.runs - 1;
+    CHECK(test.search(options, state) == internal::Outcome::rejected);
+}
+
 void owners() {
     rt::Owned a(rt::mk_string("text"));
     const rt::Obj object = a.get();
@@ -108,5 +126,6 @@ int main() {
     panics();
     stops();
     owners();
+    discard_limit();
     return 0;
 }

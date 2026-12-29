@@ -778,7 +778,7 @@ template <class R, class Requires, class Checks, class... A> struct Test {
                 ++state.accepted;
                 break;
             case Outcome::rejected:
-                if (++state.rejected >= limit) {
+                if (++state.rejected > limit) {
                     return Outcome::rejected;
                 }
                 break;
@@ -979,9 +979,10 @@ typename Test::Input shrink(const Options &options, const Test &test,
                          without_numbers(found.reason))) {
                     continue;
                 }
-                const ::std::uint64_t accepted = found.accepted;
+                next.attempt = found.attempt;
+                next.accepted = found.accepted;
+                next.rejected = found.rejected;
                 found = next;
-                found.accepted = accepted;
                 values = candidate;
                 return 1;
             }
@@ -1084,6 +1085,7 @@ class Tests {
             [&] { test.fail_call(*found); });
         const auto seed = static_cast<unsigned long long>(options_.seed);
         if (found->outcome == Outcome::passed) {
+            passed_ = true;
             forward_log();
             ::std::printf("%s: %llu inputs passed (seed %llu)\n", id,
                           static_cast<unsigned long long>(found->accepted),
@@ -1124,6 +1126,10 @@ class Tests {
     // The exit status of the program.
     [[nodiscard]] int finish() const {
         ::std::fflush(stdout);
+        if (!passed_ && !failed_) {
+            ::std::fprintf(stderr, "No model inputs were checked.\n");
+            return 1;
+        }
         return failed_ ? 1 : 0;
     }
 
@@ -1165,6 +1171,7 @@ class Tests {
 
     internal::Options options_{};
     ::std::FILE *log_ = nullptr;
+    bool passed_ = false;
     bool failed_ = false;
 };
 
