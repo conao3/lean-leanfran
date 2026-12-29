@@ -4,7 +4,7 @@
   "languages": {
     "kotlin": {
       "inputs": {
-        "compiler": "1/4.37.1",
+        "compiler": "2/4.37.1",
         "library": "eb1c9cb0fd714e658e9e0027a2aa06e78c9aa3c5931c3183bccc6958cfdf29e5",
         "host": "effa292480d509f1d4e1a7f59991e292966a5998381f22ab5fd1c25ef457bcf7",
         "proofs": "0d0e9a787a7b15c0cbb576eeab763e62edfe143b625ede7ed9d60e0b72bac190"

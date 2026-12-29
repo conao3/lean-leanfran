@@ -9,7 +9,7 @@ open Leanfran.Module (Job Language)
 
 namespace LeanJava.Cli
 
-def generatorVersion : String := "3"
+def generatorVersion : String := "4"
 
 def checkJob (job : Job LeanJava.Options) : Except String Unit := do
   let some pkg := job.path? | throw "--java-package is required"

@@ -167,6 +167,8 @@ Every record field is required, including options. For `Option (Option Nat)`, th
 
 ## Generated code
 
+Lean docstrings (`/-- ... -/`) on public functions and types appear as Javadoc comments.
+
 Each output package holds a public facade with static methods and a separate source file for each public type. Internal classes are package-private. Compile the entire package together, not just the facade. The runtime exposes public types and annotations under `io.github.conao3.leanfran`; `io.github.conao3.leanfran.rt` supports the generated code and is not the application API. The runtime's automatic module name is `io.github.conao3.leanfran`.
 
 Internal arrays and UTF-8 strings can update their exclusive buffers in place. Lean's reference-count rules determine when to copy a shared buffer; Java's garbage collector reclaims objects. Self-tail calls use loops and supported cross-function tail calls use a trampoline. API conversion still validates and copies input and output containers.

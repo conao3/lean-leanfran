@@ -186,6 +186,8 @@ def intXor : Int → Int → Int
   | .negSucc m, .ofNat n => .negSucc (m ^^^ n)
   | .negSucc m, .negSucc n => m ^^^ n
 
+/-- Check arrays.
+Use <index> & size. -/
 def arrays (k : Nat) : String := Id.run do
   let a := #[10 + k, 20 + k, 30 + k]
   let mut out : List String := []

@@ -259,6 +259,8 @@ def recent (k : Nat) : String := Id.run do
     out := out ++ [s!"{mixHash32 x.toUInt32 (word - x).toUInt32}"]
   return "\n".intercalate (out ++ [s!"{(some k).ctorIdx} {(none : Option Nat).ctorIdx}"])
 
+/-- Run the probes.
+Treat */ as text. -/
 def probe (seed : Nat) : String :=
   String.intercalate "\n" [
     natLine 9223372036854775807 seed,

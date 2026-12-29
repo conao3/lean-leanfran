@@ -120,6 +120,7 @@ inductive TypeKind where
 
 structure TypeDef where
   lean : Name
+  doc? : Option String
   /-- The qualified name of the object with the type. -/
   pkg : String
   ident : String
@@ -294,7 +295,8 @@ private partial def namedDesc (c : Name) (t : Lean.Expr) (alias? : Option Name) 
     let slots := v.fields.foldl (fun n f => n + f.desc.slots) 0
     if slots + (v.fields.size + 31) / 32 + 2 > 255 then
       throwError "Kotlin constructor parameter slot limit (255 with those of `copy`)"
-  modify fun s => { s with types := s.types.push { lean := source, pkg := package, ident, kind, external } }
+  let doc? ← Lean.findDocString? env source
+  modify fun s => { s with types := s.types.push { doc?, lean := source, pkg := package, ident, kind, external } }
   return d
 
 end
@@ -310,6 +312,7 @@ def PublicSig.effectful (sig : PublicSig) : Bool :=
 
 structure PublicFn where
   source : Name
+  doc? : Option String
   ident : String
   target : Decl
   sig : PublicSig
@@ -356,7 +359,8 @@ private def readPublic (types roots : Array Name) : MarshalM PublicModule := do
       let ident := choose (publicFunction cfg.strip source)
         (fun x => methodNames.contains x || (kotlinKeywords ++ objectMembers).contains x)
       methodNames := methodNames.insert ident
-      functions := functions.push { source, ident, target, sig }
+      let doc? ← Lean.findDocString? env source
+      functions := functions.push { doc?, source, ident, target, sig }
     catch e =>
       setEnv env
       set saved

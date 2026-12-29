@@ -3,7 +3,7 @@
   "version": 1,
   "languages": {
     "elixir": {
-      "compiler": "1/4.37.1",
+      "compiler": "2/4.37.1",
       "require": [],
       "inputs": "",
       "blocks": [

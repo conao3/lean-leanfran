@@ -1,11 +1,17 @@
 import LeanJava.EmitJava
 import LeanJava.Marshal.Inspect
 
-open Lean Lean.IR
+open Lean Lean.IR Leanfran.Marshal
 
 namespace LeanJava
 
-open Leanfran.Marshal
+private def docComment (doc? : Option String) : String :=
+  match doc? with
+  | none => ""
+  | some doc =>
+    let text := doc.trimAscii.toString.crlfToLf.replace "\r" "\n"
+    let safe := (text.replace "\\" "&#92;").replace "*/" "*&#47;"
+    "/**\n" ++ String.join ((safe.splitOn "\n").map fun s => " * " ++ s ++ "\n") ++ " */\n"
 
 private partial def Desc.javaType (d : Desc) (boxed := false) : String :=
   let ty (primitive wrapper : String) := if boxed then wrapper else primitive
@@ -519,17 +525,17 @@ def publicSources (mod : Name) (pkg version gate : String) (m : PublicModule) (i
   let mut out := #[]
   for t in m.state.types do
     unless t.external do
-      out := out.push (t.ident ++ ".java", source mod pkg version (typeSource r t) true)
+      out := out.push (t.ident ++ ".java", source mod pkg version (docComment t.doc? ++ typeSource r t) true)
   let mut funcs := #[]
   for f in m.functions do
     if hidden.contains f.source then continue
     let normal ← emitPublic gate r f
     let tag := if gate.isEmpty || f.sig.effectful then "" else s!"@LeanSpec({quoteJava f.source.toString})\n"
     if let some copy := ir.original f.target.name then
-      funcs := funcs.push normal
+      funcs := funcs.push (docComment f.doc? ++ normal)
       let original ← emitPublic gate { r with method := fun n => if n == f.target.name then copy else r.method n } { f with ident := "_spec_" ++ f.ident }
       funcs := funcs.push (tag ++ original)
-    else funcs := funcs.push (tag ++ normal)
+    else funcs := funcs.push (docComment f.doc? ++ tag ++ normal)
   for b in ir.bridges do
     let some f := m.functions.find? (·.target.name == b.spec) | throw s!"no Java signature for {b.spec}"
     funcs := funcs.push (← emitBridge r ir narrow f b)

@@ -202,6 +202,8 @@ def probe (seed : Nat) : List String := [
 
 def outputs : Array String := (probe 0).toArray
 
+/-- Count the results.
+Treat /* and */ as text. -/
 def count : UInt32 := outputs.size.toUInt32
 
 def size (c : UInt32) : UInt32 := outputs[c.toNat]!.utf8ByteSize.toUInt32

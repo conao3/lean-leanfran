@@ -4,6 +4,13 @@ open Lean Lean.IR Leanfran.Marshal
 
 namespace LeanSwift
 
+private def docComment (doc? : Option String) : String :=
+  match doc? with
+  | none => ""
+  | some doc =>
+    let text := doc.trimAscii.toString.crlfToLf.replace "\r" "\n"
+    String.join ((text.splitOn "\n").map fun s => "/// " ++ s ++ "\n")
+
 private def array (xs : Array String) := "[" ++ joinArgs xs ++ "]"
 
 private def limits (xs : Array (String × Int)) :=
@@ -170,10 +177,10 @@ private def Context.bridge (r : Context) (spec : Name) (index : Nat) (host : Str
 
 def publicSource (path stem : String) (m : PublicModule) (ir : Emit.Output) (hosts : Array PublicFn) (embedded := false) : String :=
   let r : Context := { path, stem, state := m.state, ir }
-  let types := (m.state.types.filter (!·.external)).map r.typeSource
+  let types := (m.state.types.filter fun t => !t.external).map fun t => docComment t.doc? ++ r.typeSource t
   let bridges := (ir.bridges.zip hosts).map fun ((n,i,sym),f) => r.bridge n i sym f
   let originals := if embedded then m.functions.map (fun f => r.function true f true) else #[]
-  let api := String.join (types ++ bridges ++ originals ++ m.functions.map (fun f => r.function embedded f)).toList
+  let api := String.join (types ++ bridges ++ originals ++ m.functions.map (fun f => docComment f.doc? ++ r.function embedded f)).toList
   String.join ((api.splitOn "\n").filter (!·.isEmpty) |>.map ("  " ++ · ++ "\n"))
 
 end LeanSwift

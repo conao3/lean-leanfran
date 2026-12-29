@@ -4,7 +4,7 @@
   "languages": {
     "csharp": {
       "inputs": {
-        "compiler": "1/4.37.1",
+        "compiler": "2/4.37.1",
         "library": "800593267fd865499b4b03ede01cc438a9725aa285409c28e4c855bc011bba6c",
         "host": "a24d465212e24146a8068d01cf3bf9f599152c71a3e22aeba221ec6c923e576c",
         "proofs": "14a32641bd273550ab542b71f529c2200520417fad07cdff2f7f5e9c7f5caadd"

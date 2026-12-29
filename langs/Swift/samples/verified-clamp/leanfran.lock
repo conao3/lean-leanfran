@@ -4,7 +4,7 @@
   "languages": {
     "swift": {
       "inputs": {
-        "compiler": "2/4.37.1",
+        "compiler": "3/4.37.1",
         "library": "d5be95882467879c4ea26900365234f61fa0ffc3267aa554ff22e9e8dbe62e9e",
         "host": "9a736b909c11f84865eea0c7da11becc08c63058edf8f80c4414593c434a8065",
         "proofs": "365ff15fb19b9eda2071cfa52090b8c3f40bf379f8a495e2e098310883267dc1"

@@ -2,7 +2,7 @@
 const String leanfranVersion = '0.32.0';
 
 /// The version of the generated code. It equals the version of the emitter.
-const String generatorVersion = '1';
+const String generatorVersion = '2';
 
 /// The version of Lean that the compiler uses.
 const String leanVersion = '4.37.1';

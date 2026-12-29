@@ -10,6 +10,13 @@ namespace LeanDart
 
 open Emit (joinArgs line quoteDart)
 
+private def docComment (level : Nat) (doc? : Option String) : String :=
+  match doc? with
+  | none => ""
+  | some doc =>
+    let text := doc.trimAscii.toString.crlfToLf.replace "\r" "\n"
+    String.join ((text.splitOn "\n").map fun s => line level ("/// " ++ s))
+
 deriving instance ToJson, FromJson for Desc
 
 /-- The components of a path without `.` and the empty ones. -/
@@ -367,10 +374,10 @@ def librarySource (module : Name) (facade : String) (m : PublicModule) (ir : Emi
     | some own => let (sources, check) := freshness own blocks; (sources, #[check])
     | none => ("", #[])
   let functions := block 0 s!"abstract final class {facade}"
-    ("\n".intercalate (check ++ m.functions.map (r.function ·) ++
+    ("\n".intercalate (check ++ m.functions.map (fun f => docComment 1 f.doc? ++ r.function f) ++
       (m.functions.filter (ir.reached.contains ·.target.name)).map (r.function · (spec := true))).toList)
   let bridges ← (ir.bridges.zip hosts).mapM fun (bridge, host, f) => return (bridge.ident, ← r.bridge bridge host f)
-  let public_ := "\n".intercalate (functions :: (own.map r.typeSource).toList)
+  let public_ := "\n".intercalate (functions :: (own.map fun t => docComment 0 t.doc? ++ r.typeSource t).toList)
   let holders := codecs.mapIdx fun i d => line 1 s!"static final $rt.LeanCodec<{r.type d}> c{i} = {r.createCodec d};"
   let public_ := if holders.isEmpty then public_ else public_ ++ "\n" ++ block 0 "abstract final class _Codecs" (String.join holders.toList)
   -- The deciders of the types of other libraries stay out.

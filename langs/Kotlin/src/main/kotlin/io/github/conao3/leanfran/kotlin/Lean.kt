@@ -19,7 +19,7 @@ public object Lean {
     public const val VERSION: String = "0.32.0"
 
     /** Kotlin generator compatibility version. */
-    public const val GENERATOR_VERSION: String = "1"
+    public const val GENERATOR_VERSION: String = "2"
 
     /** Lean toolchain version supported by this runtime. */
     public const val LEAN_VERSION: String = "4.37.1"

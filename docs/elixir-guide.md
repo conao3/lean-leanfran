@@ -155,6 +155,8 @@ The reader rejects repeated, missing and unknown keys, unpaired surrogates, numb
 
 ## Generated code
 
+Lean docstrings (`/-- ... -/`) on public functions and types appear as `@doc` on functions and `@moduledoc` on type modules.
+
 `sync` writes `_lean/<name>.ex` next to the source file, and Mix compiles it with the project. Its functions have type specs, and the module `Internal` below it has the functions of Lean's intermediate representation. A release needs neither the sources nor the project file.
 
 The formatter would change the generated files. In Elixir 1.19 and later, leave them out with `excludes` in `.formatter.exs`. `import_deps` keeps `lean` and `model` calls without parentheses.

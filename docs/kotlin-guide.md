@@ -246,6 +246,8 @@ Functions accept `NaN` and infinities, but JSON has no number for them: `toJson`
 
 ## Generated code
 
+Lean docstrings (`/-- ... -/`) on public functions and types appear as KDoc comments.
+
 Each Lean module becomes one `.kt` file with one `public object`, which has the types and the functions as members. `sync` writes the file of a Lean block to `_lean/` beside the source, such as `src/main/kotlin/app/_lean/RangeCheck.kt`, in the package of the source. The build of the project compiles it like its other sources. Commit the generated files, `leanfran.manifest.json` and `leanfran.lock`.
 
 The generated code does not depend on the settings and the names of your project. It imports every type under an alias with the prefix `Lf_`, so a class `String` or a function `require` in your package does not change it. It compiles without warnings with `explicitApi()`, `-Werror` and the language versions 2.3 to 2.5.

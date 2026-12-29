@@ -99,6 +99,7 @@ inductive TypeKind where
 
 structure TypeDef where
   lean : Name
+  doc? : Option String
   pkg : String
   ident : String
   kind : TypeKind
@@ -265,7 +266,8 @@ private partial def namedDesc (c : Name) (t : Lean.Expr) (alias? : Option Name) 
   let kind := if record then .record vs[0]!
     else if vs.all (fun v => v.fields.isEmpty && v.proofs.isEmpty) && !vs.isEmpty then .enumeration vs else .sum vs
   if vs.isEmpty then throwError "unsupported type `{t}` without constructors"
-  modify fun s => { s with types := s.types.push { lean := source, pkg := package, ident, kind, external } }
+  let doc? ← Lean.findDocString? env source
+  modify fun s => { s with types := s.types.push { doc?, lean := source, pkg := package, ident, kind, external } }
   return d
 
 end
@@ -281,6 +283,7 @@ def PublicSig.effectful (sig : PublicSig) : Bool :=
 
 structure PublicFn where
   source : Name
+  doc? : Option String
   ident : String
   target : Decl
   sig : PublicSig
@@ -319,7 +322,8 @@ private def readPublic (types roots : Array Name) : MarshalM PublicModule := do
       let targetName := leanTarget env source
       let some target := IR.findEnvDecl env targetName | throwError "no IR"
       let sig ← publicSig source target
-      functions := functions.push { source, ident := publicName cfg.strip source, target, sig }
+      let doc? ← Lean.findDocString? env source
+      functions := functions.push { doc?, source, ident := publicName cfg.strip source, target, sig }
     catch e =>
       setEnv env
       set saved

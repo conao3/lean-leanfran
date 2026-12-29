@@ -11,7 +11,7 @@ open Leanfran.Module
 
 namespace LeanDart
 
-def generatorVersion : String := "1"
+def generatorVersion : String := "2"
 
 /-- A block that the block of a job reaches, and its Lean module. -/
 structure UsedBlock extends BlockSource where

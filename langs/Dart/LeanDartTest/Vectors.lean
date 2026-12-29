@@ -587,6 +587,8 @@ def vectors : Array (String × (Nat → String)) := #[
   ("loops", loops), ("references", references), ("files", files),
   ("appends", appends), ("recent", recent)]
 
+/-- Count the vectors.
+Include automatic cases. -/
 def count : Nat := vectors.size + automaticCount
 
 /-- The text number `i`, with its name. -/

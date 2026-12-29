@@ -3,7 +3,7 @@
   "version": 1,
   "languages": {
     "kotlin": {
-      "compiler": "1/4.37.1",
+      "compiler": "2/4.37.1",
       "require": [],
       "inputs": "0a1e62cc1187f73e280aaa566b32f2e61e016a5d432c660564b92ce3dbdb47f5",
       "blocks": [
