@@ -243,9 +243,9 @@ jobs:
   # maint/targets.py checks the lanes.
 
   lane-01:
-    name: Lane 01 (Kotlin; Elisp)
+    name: Lane 01 (Kotlin; Elisp; Clojure, verification tests)
     needs: [changes, build-compiler-linux]
-    if: contains(fromJSON(needs.changes.outputs.backends), 'Kotlin') || contains(fromJSON(needs.changes.outputs.backends), 'Elisp')
+    if: contains(fromJSON(needs.changes.outputs.backends), 'Kotlin') || contains(fromJSON(needs.changes.outputs.backends), 'Elisp') || contains(fromJSON(needs.changes.outputs.backends), 'Clojure')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -279,25 +279,6 @@ jobs:
           TARGET: check
           NIX_SHELL: elisp
           JOBS: 4
-
-  lane-02:
-    name: Lane 02 (Cpp, verification; Clojure, verification tests)
-    needs: [changes, build-compiler-linux]
-    if: contains(fromJSON(needs.changes.outputs.backends), 'Cpp') || contains(fromJSON(needs.changes.outputs.backends), 'Clojure')
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    steps:
-      - *checkout
-      - *install-nix
-      - *restore-lake-build
-      - name: make check (Cpp, verification)
-        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'Cpp') }}
-        run: maint/ci-run-backend.sh
-        env:
-          BACKEND: Cpp
-          TARGET: check-verify-suite
-          NIX_SHELL: cpp
-          JOBS: 3
       - *clean
       - uses: actions/cache@v6.1.0
         if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'Clojure') }}
@@ -316,14 +297,31 @@ jobs:
           NIX_SHELL: clojure
           JOBS: 4
 
-  lane-03:
-    name: Lane 03 (PHP; C models and packaging)
+  lane-02:
+    name: Lane 02 (Cpp, verification)
     needs: [changes, build-compiler-linux]
-    if: contains(fromJSON(needs.changes.outputs.backends), 'PHP') || contains(fromJSON(needs.changes.outputs.backends), 'C')
+    if: contains(fromJSON(needs.changes.outputs.backends), 'Cpp')
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    outputs:
-      models: ${{ steps.c-models.outcome == 'success' && steps.c-publish.outcome == 'success' && 'success' || 'failure' }}
+    steps:
+      - *checkout
+      - *install-nix
+      - *restore-lake-build
+      - name: make check (Cpp, verification)
+        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'Cpp') }}
+        run: maint/ci-run-backend.sh
+        env:
+          BACKEND: Cpp
+          TARGET: check-verify-suite
+          NIX_SHELL: cpp
+          JOBS: 3
+
+  lane-03:
+    name: Lane 03 (PHP; CSharp)
+    needs: [changes, build-compiler-linux]
+    if: contains(fromJSON(needs.changes.outputs.backends), 'PHP') || contains(fromJSON(needs.changes.outputs.backends), 'CSharp')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - *checkout
       - *install-nix
@@ -376,18 +374,13 @@ jobs:
           path: langs/PHP/test-out/numeric-cache
           key: ${{ steps.numeric-cache.outputs.cache-primary-key }}
       - *clean
-      - name: C Linux (models)
-        id: c-models
-        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'C') }}
-        run: nix develop .#c -c make -C langs/C check-models
+      - name: make check (CSharp)
+        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'CSharp') }}
+        run: maint/ci-run-backend.sh
         env:
-          LEANFRAN_COMPILER_BUILT: 1
-      - name: C Linux (packaging)
-        id: c-publish
-        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'C') }}
-        run: nix develop .#c -c maint/C/test-publish.sh --via lake
-        env:
-          LEANFRAN_PUBLISH_SEED: .lake/build
+          BACKEND: CSharp
+          SECONDARY: ${{ needs.changes.outputs.secondary }}
+          JOBS: 4
 
   lane-04:
     name: Lane 04 (Python; Cpp (GCC 14, verification))
@@ -662,9 +655,9 @@ jobs:
           JOBS: 4
 
   lane-12:
-    name: Lane 12 (Swift; Cpp (GCC 14))
+    name: Lane 12 (Swift; SQL)
     needs: [changes, build-compiler-linux]
-    if: contains(fromJSON(needs.changes.outputs.backends), 'Swift') || contains(fromJSON(needs.changes.outputs.secondary), 'Cpp')
+    if: contains(fromJSON(needs.changes.outputs.backends), 'Swift') || needs.changes.outputs.sql == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -679,19 +672,16 @@ jobs:
           SECONDARY: ${{ needs.changes.outputs.secondary }}
           JOBS: 4
       - *clean
-      - name: make check (Cpp (GCC 14))
-        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.secondary), 'Cpp') }}
-        run: maint/ci-run-backend.sh
+      - name: SQL
+        if: ${{ !cancelled() && needs.changes.outputs.sql == 'true' }}
+        run: make test-sql
         env:
-          BACKEND: Cpp
-          TARGET: check-secondary-runtime
-          NIX_SHELL: cpp14
-          JOBS: 4
+          LEANFRAN_COMPILER_BUILT: 1
 
   lane-13:
-    name: Lane 13 (Go; SQL)
+    name: Lane 13 (Go; Cpp (GCC 14))
     needs: [changes, build-compiler-linux]
-    if: contains(fromJSON(needs.changes.outputs.backends), 'Go') || needs.changes.outputs.sql == 'true'
+    if: contains(fromJSON(needs.changes.outputs.backends), 'Go') || contains(fromJSON(needs.changes.outputs.secondary), 'Cpp')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -717,11 +707,14 @@ jobs:
           path: langs/Go/test-out/numeric-cache
           key: ${{ steps.numeric-cache.outputs.cache-primary-key }}
       - *clean
-      - name: SQL
-        if: ${{ !cancelled() && needs.changes.outputs.sql == 'true' }}
-        run: make test-sql
+      - name: make check (Cpp (GCC 14))
+        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.secondary), 'Cpp') }}
+        run: maint/ci-run-backend.sh
         env:
-          LEANFRAN_COMPILER_BUILT: 1
+          BACKEND: Cpp
+          TARGET: check-secondary-runtime
+          NIX_SHELL: cpp14
+          JOBS: 4
 
   lane-14:
     name: Lane 14 (Clojure; Java)
@@ -757,11 +750,13 @@ jobs:
           JOBS: 4
 
   lane-15:
-    name: Lane 15 (Cpp; CSharp)
+    name: Lane 15 (Cpp; C models and packaging)
     needs: [changes, build-compiler-linux]
-    if: contains(fromJSON(needs.changes.outputs.backends), 'Cpp') || contains(fromJSON(needs.changes.outputs.backends), 'CSharp')
+    if: contains(fromJSON(needs.changes.outputs.backends), 'Cpp') || contains(fromJSON(needs.changes.outputs.backends), 'C')
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    outputs:
+      models: ${{ steps.c-models.outcome == 'success' && steps.c-publish.outcome == 'success' && 'success' || 'failure' }}
     steps:
       - *checkout
       - *install-nix
@@ -775,13 +770,18 @@ jobs:
           NIX_SHELL: cpp
           JOBS: 4
       - *clean
-      - name: make check (CSharp)
-        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'CSharp') }}
-        run: maint/ci-run-backend.sh
+      - name: C Linux (models)
+        id: c-models
+        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'C') }}
+        run: nix develop .#c -c make -C langs/C check-models
         env:
-          BACKEND: CSharp
-          SECONDARY: ${{ needs.changes.outputs.secondary }}
-          JOBS: 4
+          LEANFRAN_COMPILER_BUILT: 1
+      - name: C Linux (packaging)
+        id: c-publish
+        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'C') }}
+        run: nix develop .#c -c maint/C/test-publish.sh --via lake
+        env:
+          LEANFRAN_PUBLISH_SEED: .lake/build
 
   lane-16:
     name: Lane 16 (Elixir; Elixir 1.20)
@@ -813,7 +813,7 @@ jobs:
 
   check-c-linux:
     name: make check (C)
-    needs: [changes, build-compiler-linux, lane-03, lane-07, lane-11, check-c-nix-install]
+    needs: [changes, build-compiler-linux, lane-15, lane-07, lane-11, check-c-nix-install]
     if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'C') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -825,7 +825,7 @@ jobs:
           test "$INTEGRATION_RESULT" = success
           test "$NIX_INSTALL_RESULT" = "$NIX_INSTALL_EXPECTED"
         env:
-          MODELS_RESULT: ${{ needs.lane-03.outputs.models }}
+          MODELS_RESULT: ${{ needs.lane-15.outputs.models }}
           VERIFICATION_RESULT: ${{ needs.lane-07.outputs.verification }}
           INTEGRATION_RESULT: ${{ needs.lane-11.outputs.integration }}
           NIX_INSTALL_RESULT: ${{ needs.check-c-nix-install.result }}
