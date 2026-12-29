@@ -281,9 +281,9 @@ jobs:
           JOBS: 4
 
   lane-02:
-    name: Lane 02 (Cpp, verification)
+    name: Lane 02 (Cpp, verification; Clojure, verification tests)
     needs: [changes, build-compiler-linux]
-    if: contains(fromJSON(needs.changes.outputs.backends), 'Cpp')
+    if: contains(fromJSON(needs.changes.outputs.backends), 'Cpp') || contains(fromJSON(needs.changes.outputs.backends), 'Clojure')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -298,13 +298,32 @@ jobs:
           TARGET: check-verify-suite
           NIX_SHELL: cpp
           JOBS: 3
+      - *clean
+      - uses: actions/cache@v6.1.0
+        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'Clojure') }}
+        with:
+          path: &maven-path |
+            ~/.m2/repository
+            ~/.gitlibs
+          key: maven-${{ runner.os }}-${{ hashFiles('langs/Clojure/**/deps.edn') }}
+          restore-keys: maven-${{ runner.os }}-
+      - name: make check (Clojure, verification tests)
+        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'Clojure') }}
+        run: maint/ci-run-backend.sh
+        env:
+          BACKEND: Clojure
+          TARGET: check-verify-tests
+          NIX_SHELL: clojure
+          JOBS: 4
 
   lane-03:
-    name: Lane 03 (PHP)
+    name: Lane 03 (PHP; C models and packaging)
     needs: [changes, build-compiler-linux]
-    if: contains(fromJSON(needs.changes.outputs.backends), 'PHP')
+    if: contains(fromJSON(needs.changes.outputs.backends), 'PHP') || contains(fromJSON(needs.changes.outputs.backends), 'C')
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    outputs:
+      models: ${{ steps.c-models.outcome == 'success' && steps.c-publish.outcome == 'success' && 'success' || 'failure' }}
     steps:
       - *checkout
       - *install-nix
@@ -356,6 +375,19 @@ jobs:
         with:
           path: langs/PHP/test-out/numeric-cache
           key: ${{ steps.numeric-cache.outputs.cache-primary-key }}
+      - *clean
+      - name: C Linux (models)
+        id: c-models
+        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'C') }}
+        run: nix develop .#c -c make -C langs/C check-models
+        env:
+          LEANFRAN_COMPILER_BUILT: 1
+      - name: C Linux (packaging)
+        id: c-publish
+        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'C') }}
+        run: nix develop .#c -c maint/C/test-publish.sh --via lake
+        env:
+          LEANFRAN_PUBLISH_SEED: .lake/build
 
   lane-04:
     name: Lane 04 (Python; Cpp (GCC 14, verification))
@@ -412,9 +444,7 @@ jobs:
       - uses: actions/cache@v6.1.0
         if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'Clojure') }}
         with:
-          path: &maven-path |
-            ~/.m2/repository
-            ~/.gitlibs
+          path: *maven-path
           key: maven-${{ runner.os }}-${{ hashFiles('langs/Clojure/**/deps.edn') }}
           restore-keys: maven-${{ runner.os }}-
       - name: make check (Clojure, verification scripts)
@@ -427,13 +457,11 @@ jobs:
           JOBS: 4
 
   lane-06:
-    name: Lane 06 (Rust; C models and packaging)
+    name: Lane 06 (Rust)
     needs: [changes, build-compiler-linux]
-    if: contains(fromJSON(needs.changes.outputs.backends), 'Rust') || contains(fromJSON(needs.changes.outputs.backends), 'C')
+    if: contains(fromJSON(needs.changes.outputs.backends), 'Rust')
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    outputs:
-      models: ${{ steps.c-models.outcome == 'success' && steps.c-publish.outcome == 'success' && 'success' || 'failure' }}
     steps:
       - *checkout
       - *install-nix
@@ -445,19 +473,6 @@ jobs:
           BACKEND: Rust
           SECONDARY: ${{ needs.changes.outputs.secondary }}
           JOBS: 4
-      - *clean
-      - name: C Linux (models)
-        id: c-models
-        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'C') }}
-        run: nix develop .#c -c make -C langs/C check-models
-        env:
-          LEANFRAN_COMPILER_BUILT: 1
-      - name: C Linux (packaging)
-        id: c-publish
-        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'C') }}
-        run: nix develop .#c -c maint/C/test-publish.sh --via lake
-        env:
-          LEANFRAN_PUBLISH_SEED: .lake/build
 
   lane-07:
     name: Lane 07 (C verification; Clojure (JDK 21))
@@ -769,9 +784,9 @@ jobs:
           JOBS: 4
 
   lane-16:
-    name: Lane 16 (Elixir; Elixir 1.20; Clojure, verification tests)
+    name: Lane 16 (Elixir; Elixir 1.20)
     needs: [changes, build-compiler-linux]
-    if: contains(fromJSON(needs.changes.outputs.backends), 'Elixir') || contains(fromJSON(needs.changes.outputs.secondary), 'Elixir') || contains(fromJSON(needs.changes.outputs.backends), 'Clojure')
+    if: contains(fromJSON(needs.changes.outputs.backends), 'Elixir') || contains(fromJSON(needs.changes.outputs.secondary), 'Elixir')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -795,25 +810,10 @@ jobs:
           TARGET: check-secondary
           NIX_SHELL: elixir120
           JOBS: 4
-      - *clean
-      - uses: actions/cache@v6.1.0
-        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'Clojure') }}
-        with:
-          path: *maven-path
-          key: maven-${{ runner.os }}-${{ hashFiles('langs/Clojure/**/deps.edn') }}
-          restore-keys: maven-${{ runner.os }}-
-      - name: make check (Clojure, verification tests)
-        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'Clojure') }}
-        run: maint/ci-run-backend.sh
-        env:
-          BACKEND: Clojure
-          TARGET: check-verify-tests
-          NIX_SHELL: clojure
-          JOBS: 4
 
   check-c-linux:
     name: make check (C)
-    needs: [changes, build-compiler-linux, lane-06, lane-07, lane-11, check-c-nix-install]
+    needs: [changes, build-compiler-linux, lane-03, lane-07, lane-11, check-c-nix-install]
     if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.backends), 'C') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -825,7 +825,7 @@ jobs:
           test "$INTEGRATION_RESULT" = success
           test "$NIX_INSTALL_RESULT" = "$NIX_INSTALL_EXPECTED"
         env:
-          MODELS_RESULT: ${{ needs.lane-06.outputs.models }}
+          MODELS_RESULT: ${{ needs.lane-03.outputs.models }}
           VERIFICATION_RESULT: ${{ needs.lane-07.outputs.verification }}
           INTEGRATION_RESULT: ${{ needs.lane-11.outputs.integration }}
           NIX_INSTALL_RESULT: ${{ needs.check-c-nix-install.result }}
