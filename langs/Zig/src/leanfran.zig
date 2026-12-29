@@ -401,7 +401,7 @@ pub const jsonSchemaFor = schema.jsonSchemaWith;
 test "version constants" {
     try std.testing.expect(version.len > 0);
     try std.testing.expectEqual(@as(usize, 2), std.mem.count(u8, version, "."));
-    try std.testing.expectEqual(@as(u32, 1), generator_version);
+    try std.testing.expectEqual(@as(u32, 2), generator_version);
     try std.testing.expectEqualStrings("4.37.1", lean_version);
 }
 

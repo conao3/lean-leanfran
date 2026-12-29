@@ -320,7 +320,7 @@ def test_scan():
     equal(
         scan["data"],
         {
-            "translator_version": "1",
+            "translator_version": "2",
             "functions": {f["id"]: f["hash"] for f in scan["functions"]},
         },
     )

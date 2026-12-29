@@ -30,6 +30,9 @@ ar rcs "$work/libleanfran_cpp.a" "$work"/*.o
 
 cd "$samples/pricing"
 "$leanfran" generate
+grep -Fxq '/// An order line with a positive quantity.' generated/*.hpp
+grep -Fxq '/// Sum the line totals in cents.' generated/*.hpp
+grep -Fxq '/// An empty order costs zero.' generated/*.hpp
 "$CXX" -std=c++20 -Wall -Wextra -Werror -I "$backend/include" main.cpp generated/*.cpp "$work/libleanfran_cpp.a" -o pricing
 [[ $(./pricing) == '575 cents' ]] || fail 'the result of pricing'
 

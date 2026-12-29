@@ -8,7 +8,7 @@ open LeanCpp.Clang
 namespace LeanCpp.Verify
 
 /-- Part of each function hash. Raise it when the translation of an unchanged function changes. -/
-def translatorVersion : String := "1"
+def translatorVersion : String := "2"
 
 /-- The iterations after which a loop of a model ends in `Cpp.Exc.fuelExhausted`. -/
 def loopFuel : Nat := 100000
@@ -28,20 +28,24 @@ structure Problem where
 inductive Ty where
   | int (lean : String) (signed : Bool) (width : Nat)
   | bool
+  | optional (payload : Ty)
   deriving BEq, Inhabited
 
 def Ty.lean : Ty → String
   | .int lean _ _ => lean
   | .bool => "Bool"
+  | .optional t => s!"(_root_.Option {t.lean})"
 
 def Ty.wrap : Ty → Int → Int
   | .int _ true width, value => value.bmod (2 ^ width)
   | .int _ false width, value => value.emod (2 ^ width)
+  | .optional _, value => value
   | .bool, value => if value == 0 then 0 else 1
 
 def Ty.literal (ty : Ty) (value : Int) : String :=
   match ty with
   | .bool => if value == 0 then "_root_.Bool.false" else "_root_.Bool.true"
+  | .optional _ => "_root_.Option.none"
   | .int lean .. => s!"({value} : {lean})"
 
 structure Param where
@@ -226,12 +230,24 @@ private structure Written where
   enum? : Option String := none
   deriving Inhabited
 
+private def optionalArg? (type : String) : Option String := do
+  let type := (strip type).dropPrefix "::" |>.toString
+  guard (type.startsWith "std::optional<" && type.endsWith ">")
+  return ((type.drop 14).dropEnd 1).toString
+
 /-- The meaning of a type that a declaration writes (R4), whose canonical type is `canonical`. -/
 private def Env.written (env : Env) (type canonical : String) : Option Written := do
   let type := strip type
   let canonical := strip canonical
   let bare := if type.startsWith "::" then (type.drop 2).toString else type
   let name := if bare.startsWith "std::" then (bare.drop 5).toString else bare
+  if let some inner := optionalArg? bare then
+    let base ← optionalArg? canonical
+    let name := (inner.dropPrefix "std::").toString
+    let (payload, expected) ← writtenTypes.lookup name
+    guard (expected.contains base && name != "size_t" && name != "ptrdiff_t")
+    let ty := Ty.optional payload
+    return {ty, boundary := ty.lean}
   if let some (ty, expected) := writtenTypes.lookup name then
     guard (expected.contains canonical && !(name == "bool" && bare != "bool"))
     return {ty, boundary := if name == "size_t" then "USize" else if name == "ptrdiff_t" then "ISize" else ty.lean}
@@ -250,6 +266,7 @@ structure Code where
   bool : Option String := none
   prop : Option String := none
   literal : Option Int := none
+  presence : Option (String × Bool) := none
   deriving Inhabited
 
 private structure Local where
@@ -262,6 +279,8 @@ private structure State where
   depth : Nat := 1
   /-- The number of the expressions around the current one. -/
   nesting : Nat := 0
+  present : Array String := #[]
+  requires : Bool := false
   fallible : Bool := false
   locals : Std.HashMap String Local := {}
   names : Std.HashSet String := {}
@@ -285,6 +304,14 @@ private def fail (node : Node) (reason : String) : M α := do
 private def emit (line : String) : M Unit :=
   modify fun s => {s with
     lines := s.lines.push (String.ofList (List.replicate (2 * s.depth) ' ') ++ line), lastLet := false}
+
+private def withPresence (test : Code) (branch : Bool) (body : M α) : M α := do
+  let saved := (← get).present
+  if let some (name, positive) := test.presence then
+    if branch == positive then modify fun s => {s with present := saved.push name}
+  let result ← body
+  modify fun s => {s with present := saved}
+  return result
 
 private def indented (body : M α) : M α := do
   modify fun s => {s with depth := s.depth + 1}
@@ -335,6 +362,8 @@ private def resolveWritten (node : Node) (type canonical : String) (place : Stri
 /-- The type of an expression. -/
 private def typeOf (node : Node) : M Ty := do
   let canonical := strip node.canonical
+  if let some base := optionalArg? canonical then
+    if let some ty := canonicalTypes.lookup base then return .optional ty
   if let some ty := canonicalTypes.lookup canonical then return ty
   let some enum := (← read).enums[canonical]? | fail node s!"unsupported type '{node.type}'"
   useEnum canonical
@@ -359,6 +388,7 @@ private def reference? (node : Node) : Option Reference := do
   return {id := field "id", kind := field "kind", name := field "name"}
 
 private def bounds : Ty → Int × Int
+  | .optional _ => (0, 0)
   | .bool => (0, 2)
   | .int _ true width => (-(2 ^ (width - 1)), 2 ^ (width - 1))
   | .int _ false width => (0, 2 ^ width)
@@ -551,6 +581,7 @@ private def arithmetic (node : Node) (op : String) (ty : Ty) (a b : Code) : M Co
   | _, _ => fail node s!"unsupported operator '{op}'"
 
 private def promoted : Ty → Ty
+  | .optional t => .optional t
   | .bool => intTy true 32
   | .int lean signed width => if width < 32 then intTy true 32 else .int lean signed width
 
@@ -603,10 +634,27 @@ private partial def operation (node : Node) : M Code := do
       let ty ← typeOf node
       return {text := ty.literal value, ty, literal := some value}
   match node.kind with
-  | "ParenExpr" | "ConstantExpr" | "ExprWithCleanups" => expr (← child node 0)
+  | "CXXConstructExpr" | "CXXTemporaryObjectExpr" =>
+    let ty ← typeOf node
+    let .optional payload := ty | fail node "unsupported constructor"
+    if node.children.isEmpty then return {text := ty.literal 0, ty}
+    let #[arg] := node.children | fail node "unsupported optional constructor"
+    if strip arg.canonical == "std::nullopt_t" then
+      let source ← if arg.kind == "CXXConstructExpr" then child arg 0 else pure arg
+      unless (reference? (stripCasts source)).any (fun r => r.name == "nullopt") do
+        fail arg "expected std::nullopt"
+      return {text := ty.literal 0, ty}
+    let value ← expr arg
+    if value.ty == ty then return value
+    let inner ← castCode arg value payload
+    return {text := s!"(_root_.Option.some {inner.text})", ty, lifts := inner.lifts}
+  | "MaterializeTemporaryExpr" | "ParenExpr" | "ConstantExpr" | "ExprWithCleanups" => expr (← child node 0)
   | "ImplicitCastExpr" =>
     let inner ← expr (← child node 0)
     match node.string "castKind" with
+    | "ConstructorConversion" | "UserDefinedConversion" =>
+      unless (inner.ty matches .optional _) || inner.presence.isSome do fail node "unsupported conversion"
+      return inner
     | "LValueToRValue" | "NoOp" => return inner
     | "IntegralCast" | "IntegralToBoolean" => castCode node inner (← typeOf node)
     | kind => fail node s!"unsupported conversion {kind}"
@@ -654,8 +702,32 @@ private partial def operation (node : Node) : M Code := do
   | "LambdaExpr" => fail node "lambda expression"
   | "CXXThrowExpr" => fail node "throw expression"
   | "CXXDefaultArgExpr" => fail node "default argument"
-  | "CXXMemberCallExpr" => fail node "call to a member function"
+  | "CXXMemberCallExpr" =>
+    let member ← child node 0
+    let receiver ← child member 0
+    unless (optionalArg? receiver.canonical).isSome do fail node "call to a member function"
+    let value ← expr receiver
+    let .optional payload := value.ty | fail node "expected std::optional"
+    match member.string "name" with
+    | "has_value" | "operator bool" =>
+      let test := truth s!"(_root_.Option.isSome {value.text})" none value.lifts
+      let ref := reference? (stripCasts receiver)
+      return {test with presence := ref.map fun r => (r.id, true)}
+    | "value_or" =>
+      let arg ← child node 1
+      let fallback ← castCode arg (← expr arg) payload
+      return {text := s!"(_root_.Option.getD {value.text} {fallback.text})", ty := payload
+              lifts := value.lifts || fallback.lifts}
+    | _ => fail member "unsupported optional member"
   | "CXXOperatorCallExpr" =>
+    if node.children.size == 2 && (reference? (stripCasts node.children[0]!)).any (fun r => r.name == "operator*") then
+      let arg ← child node 1
+      let some ref := reference? (stripCasts arg) | fail node "expected an optional variable"
+      let value ← expr arg
+      let .optional payload := value.ty | fail node "expected std::optional"
+      unless (← get).requires || (← get).present.contains ref.id do
+        fail node "optional dereference needs a presence guard or precondition"
+      return {text := ← lift s!"_root_.Cpp.unwrap {value.text}", ty := payload, lifts := true}
     fail node (if node.walk.any (·.kind == "LambdaExpr") then "lambda expression" else "call to an overloaded operator")
   | "ArraySubscriptExpr" => fail node "array subscript"
   | "MemberExpr" => fail node "member access"
@@ -696,14 +768,15 @@ private partial def unary (node : Node) : M Code := do
       return {text := ← lift s!"_root_.Cpp.negS {a.text}", ty, lifts := true}
     | _, .int _ true _ => return {text := ← lift s!"_root_.Cpp.negS {a.text}", ty, lifts := true}
     | _, .int .. => return {text := s!"(-{a.text})", ty, lifts := a.lifts}
-    | _, .bool => fail node "unsupported operand of '-'"
+    | _, .bool | _, .optional _ => fail node "unsupported operand of '-'"
   | "+" => expr operand
   | "~" =>
     let a ← expr operand
     return {text := s!"(~~~{a.text})", ty := a.ty, lifts := a.lifts}
   | "!" =>
     let a ← expr operand
-    return truth s!"(!{← boolean node a})" (a.prop.map (s!"(¬{·})")) a.lifts
+    let test := truth s!"(!{← boolean node a})" (a.prop.map fun p => s!"(¬{p})") a.lifts
+    return {test with presence := a.presence.map fun (id, positive) => (id, !positive)}
   | "++" | "--" =>
     if node.flag "isPostfix" then
       let var ← target operand
@@ -742,7 +815,7 @@ private partial def logical (node : Node) (conjunction : Bool) : M Code := do
     emit s!"if {if conjunction then result else s!"(!{result})"} then"
     indented do emit s!"{result} := {← boolean right (← expr right)}"
     return truth result
-  let b ← expr right
+  let b ← withPresence a conjunction (expr right)
   let bBool ← boolean right b
   if b.lifts then
     let function := if conjunction then "_root_.Cpp.andThen" else "_root_.Cpp.orElse"
@@ -763,12 +836,12 @@ private partial def conditional (node : Node) : M Code := do
     let result ← fresh "value"
     emit s!"let mut {result} : {ty.lean} := {ty.literal 0}"
     emit s!"if {condition} then"
-    indented do emit s!"{result} := {(← castCode yes (← expr yes) ty).text}"
+    indented do emit s!"{result} := {(← castCode yes (← withPresence c true (expr yes)) ty).text}"
     emit "else"
-    indented do emit s!"{result} := {(← castCode no (← expr no) ty).text}"
+    indented do emit s!"{result} := {(← castCode no (← withPresence c false (expr no)) ty).text}"
     return {text := result, ty}
-  let a ← castCode yes (← expr yes) ty
-  let b ← castCode no (← expr no) ty
+  let a ← castCode yes (← withPresence c true (expr yes)) ty
+  let b ← castCode no (← withPresence c false (expr no)) ty
   if a.lifts || b.lifts then
     let text ← lift s!"(if {condition} then (do _root_.Pure.pure {a.text}) else (do _root_.Pure.pure {b.text}) : _root_.Cpp.M {ty.lean})"
     return {text, ty, lifts := true}
@@ -810,11 +883,37 @@ private def full (node : Node) : M Code := do
 private def unattributed (node : Node) : Node :=
   if node.kind == "AttributedStmt" then (node.children.find? (!·.kind.endsWith "Attr")).getD node else node
 
+private structure SwitchArm where
+  labels : Array Node := #[]
+  body : Array Node := #[]
+  deriving Inhabited
+
+private def switchArms (node : Node) : Option (Array SwitchArm) := do
+  let #[_, body] := node.children | none
+  guard (body.kind == "CompoundStmt")
+  let mut arms : Array SwitchArm := #[]
+  for item in body.children do
+    let mut item := item
+    if item.kind == "CaseStmt" || item.kind == "DefaultStmt" then
+      let mut labels := #[]
+      while item.kind == "CaseStmt" || item.kind == "DefaultStmt" do
+        guard (item.children.size == if item.kind == "CaseStmt" then 2 else 1)
+        labels := labels.push item
+        item := item.children.back!
+      arms := arms.push {labels}
+    let some arm := arms.back? | none
+    arms := arms.pop.push {arm with body := arm.body.push item}
+  return arms
+
 /-- Whether control never reaches the statement after `node`; `leaves` says so for `break` and `continue`. -/
 private partial def ends (leaves : Bool) (node : Node) : Bool :=
   let node := unattributed node
   match node.kind with
   | "ReturnStmt" => true
+  | "SwitchStmt" =>
+    (switchArms node).any fun arms =>
+      arms.any (fun a => a.labels.any fun l => l.kind == "DefaultStmt") &&
+      arms.all (fun a => a.body.any (ends false) && !a.body.any fun n => n.walk.any fun x => x.kind == "BreakStmt")
   | "BreakStmt" | "ContinueStmt" => leaves
   | "CompoundStmt" => node.children.any (ends leaves)
   | "IfStmt" => node.children.size == 3 && ends leaves node.children[1]! && ends leaves node.children[2]!
@@ -826,10 +925,12 @@ private def statementAttributes : List String := ["LikelyAttr", "UnlikelyAttr"]
 mutual
 
 private partial def block (nodes : Array Node) : M Unit := do
+  let saved := (← get).present
   let before := (← get).lines.size
   for node in nodes do
     stmt node
     if ends true node then break
+  modify fun s => {s with present := saved}
   if (← get).lines.size == before || (← get).lastLet then emit "_root_.Pure.pure ()"
 
 private partial def items (node : Node) : Array Node :=
@@ -896,11 +997,15 @@ private partial def stmt (statement : Node) : M Unit := do
     if node.flag "isConstexpr" then fail node "if constexpr"
     if node.flag "isConsteval" then fail node "if consteval"
     let test ← child node 0
-    emit s!"if {← condition test (← full test)} then"
-    indented (block (items (← child node 1)))
+    let code ← full test
+    emit s!"if {← condition test code} then"
+    let yes ← child node 1
+    withPresence code true (indented (block (items yes)))
     if let some other := node.children[2]? then
       emit "else"
-      indented (block (items other))
+      withPresence code false (indented (block (items other)))
+    if ends true yes then
+      if let some (id, false) := code.presence then modify fun s => {s with present := s.present.push id}
   | "WhileStmt" =>
     if node.flag "hasVar" then fail node "while statement with a declaration in its condition"
     loop (exitUnless (← child node 0)) (← child node 1)
@@ -920,7 +1025,7 @@ private partial def stmt (statement : Node) : M Unit := do
       loop (do afterFirst first (block #[increment]); header) body
   | "BreakStmt" => emit "break"
   | "ContinueStmt" => emit "continue"
-  | "SwitchStmt" => fail node "switch statement"
+  | "SwitchStmt" => switchStmt node
   | "GotoStmt" | "IndirectGotoStmt" => fail node "goto statement"
   | "LabelStmt" => fail node "label"
   | "CXXTryStmt" => fail node "try statement"
@@ -932,6 +1037,40 @@ private partial def stmt (statement : Node) : M Unit := do
   | kind =>
     if kind.endsWith "Expr" || kind.endsWith "Operator" || kind.endsWith "Literal" then expression node
     else fail node s!"unsupported statement {kind}"
+
+private partial def switchStmt (node : Node) : M Unit := do
+  let some arms := switchArms node | fail node "unsupported switch body or initializer"
+  let value ← full (← child node 0)
+  let name ← fresh "switch"
+  emit s!"let {name} := {value.text}"
+  let mut other := none
+  let mut first := true
+  for (arm, i) in arms.zipIdx do
+    let mut body := arm.body
+    if let #[group] := body then body := items group
+    if body.back?.any (fun n => n.kind == "BreakStmt") then body := body.pop
+    else if i + 1 < arms.size && !body.any (ends true) then
+      fail arm.labels[0]! "implicit switch fallthrough"
+    if let some nested := body.find? (fun n => n.walk.any fun x => x.kind == "BreakStmt") then
+      fail nested "switch break must end the case"
+    if arm.labels.any (fun n => n.kind == "DefaultStmt") then
+      other := some body
+      continue
+    let mut tests := #[]
+    for label in arm.labels do
+      let key ← child label 0
+      let code ← castCode key (← expr key) value.ty
+      if code.lifts then fail key "fallible case label"
+      tests := tests.push s!"({name} == {code.text})"
+    emit s!"{if first then "" else "else "}if {" || ".intercalate tests.toList} then"
+    indented (block body)
+    first := false
+  if let some body := other then
+    if first then block body
+    else
+      emit "else"
+      indented (block body)
+  else if first then emit "_root_.Pure.pure ()"
 
 /-- An expression whose value the program drops. -/
 private partial def expression (node : Node) : M Unit := do
@@ -1069,6 +1208,10 @@ private def entityProblem (env : Env) (macros : Std.HashSet String) (e : Entity)
 private def Env.hostType? (env : Env) (type canonical : String) : Option HostType := do
   let written ← env.written type canonical
   let type := strip type
+  if let some arg := optionalArg? type then
+    let name := if arg == "bool" then arg else "::std::" ++ unqualified arg
+    let global := s!"::std::optional<{name}>"
+    return {written := global, global}
   match written.enum? with
   | some key =>
     let enum ← env.enums[key]?
@@ -1574,7 +1717,9 @@ private def translateNamespace (env : Env) (macros : Std.HashSet String) (nodes 
       if let some problem := problem? then throw problem
       let some definition := e.definition? | throw default
       if recursive.contains key then throw {position := env.position definition.location, reason := "recursion"}
-      let (function, state) ← ((translateFunction e definition).run {}).run env
+      let requires := marks.any fun m => m.call.arguments?.any fun args =>
+        args.any fun arg => arg.tokens.any fun t => t.text.startsWith "\"requires="
+      let (function, state) ← ((translateFunction e definition).run {requires}).run env
       if let some problem := usedProblem env macros state then throw problem
       if let some problem := lookupProblem env e definition state then throw problem
       return (function, state, definition)

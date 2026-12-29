@@ -1,4 +1,5 @@
 #include "shared.hpp"
+#include <optional>
 
 namespace shop::inner {
 
@@ -109,6 +110,35 @@ LEANFRAN_MODEL() Signed signed_enum(Signed value) {
     return value == Signed::minimum ? Signed::one : value;
 }
 LEANFRAN_MODEL() std::int32_t constants() { return enabled ? limit : 0; }
+static std::optional<std::int32_t> lookup(std::int32_t key) {
+    switch (key) {
+    case -1:
+    case 0:
+        return std::nullopt;
+    default:
+        return key;
+    }
+}
+
+LEANFRAN_MODEL()
+std::int32_t selected(std::int32_t key, std::int32_t fallback) {
+    std::optional<std::int32_t> value = lookup(key);
+    if (value.has_value())
+        return *value;
+    return value.value_or(fallback);
+}
+
+LEANFRAN_MODEL() std::uint32_t classify(Mode mode, std::uint32_t value) {
+    switch (mode) {
+    case Mode::on:
+        value += 3u;
+        break;
+    default:
+        value = 0;
+    }
+    return value;
+}
+
 LEANFRAN_MODEL() Mode switched(Mode mode) {
     return is_on(mode) ? Mode::off : v2::Mode::on;
 }

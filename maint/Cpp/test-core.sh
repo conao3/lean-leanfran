@@ -30,7 +30,7 @@ build() {
   "$@" "$dir"/*.o "${runtime[@]}" -o "$out/$name"
 }
 
-lake build LeanCppTest.Core.Main LeanCppTest.Core.Stress LeanCppTest.Core.Emit
+stdbuf -oL lake build -v LeanCppTest.Core.Main LeanCppTest.Core.Stress LeanCppTest.Core.Emit
 stress=LeanCppTest.Core.Stress
 start core_main "$out/main.gen.cpp"
 start emit "$stress" "$out/threads.gen.cpp" "work=$stress.work" "current=$stress.current"

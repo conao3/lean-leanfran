@@ -12,6 +12,7 @@ private def integer [Cpp.IntType α] [Add α] [Sub α] [Mul α] [Neg α] [Comple
   let value (r : α) : Int := Cpp.IntType.toInt r
   let truth (r : Bool) : Int := if r then 1 else 0
   match op with
+  | "unwrap" => return value (← Cpp.unwrap (if y == 0 then none else some a))
   | "add" => if signed then return value (← Cpp.addS a b) else return value (a + b)
   | "sub" => if signed then return value (← Cpp.subS a b) else return value (a - b)
   | "mul" => if signed then return value (← Cpp.mulS a b) else return value (a * b)
@@ -65,6 +66,7 @@ private def exception (e : Cpp.Exc) : String :=
   | .divisionByZero => "divisionByZero"
   | .invalidShift => "invalidShift"
   | .missingReturn => "missingReturn"
+  | .emptyOptional => "emptyOptional"
   | .fuelExhausted => "fuelExhausted"
 
 def main : IO Unit := do

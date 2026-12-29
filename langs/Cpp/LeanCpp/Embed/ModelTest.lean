@@ -83,7 +83,8 @@ def specTypes (header : String) (i : Nat) : Except String (Option TestTypes) := 
     let params := (splitParams params).map fun p =>
       -- The name of the parameter is its last word.
       let words := p.splitOn " "
-      " ".intercalate (if words.length > 1 then words.dropLast else words)
+      let type := " ".intercalate (if words.length > 1 then words.dropLast else words)
+      if type.startsWith "const ::std::optional<" then (type.drop 6).toString else type
     return {params := params.map readable, result := readable before : TestTypes}
   match found with
   | some types => return some types

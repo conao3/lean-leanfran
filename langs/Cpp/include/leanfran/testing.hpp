@@ -169,7 +169,13 @@ template <class T>
 inline constexpr bool is_number =
     ::std::is_integral_v<T> && sizeof(T) <= sizeof(::std::uint64_t);
 
+template <class T> inline constexpr bool is_optional = false;
+template <class T> inline constexpr bool is_optional<::std::optional<T>> = true;
+
 template <class T>::std::string type_name() {
+    if constexpr (is_optional<T>) {
+        return "std::optional<" + type_name<typename T::value_type>() + ">";
+    }
     if constexpr (::std::is_same_v<T, bool>) {
         return "bool";
     } else if constexpr (::std::is_same_v<T, ::std::size_t> &&
@@ -191,6 +197,9 @@ template <class T>::std::string type_name() {
 }
 
 template <class T>::std::string show(const T &value) {
+    if constexpr (is_optional<T>) {
+        return value ? show(*value) : "std::nullopt";
+    }
     if constexpr (::std::is_enum_v<T>) {
         return show(static_cast<Number<T>>(value));
     } else if constexpr (::std::is_same_v<T, bool>) {
@@ -205,7 +214,7 @@ template <class T>::std::string show(const T &value) {
 }
 
 template <class T> struct Boundary {
-    static constexpr ::std::size_t kSize = 31;
+    static constexpr ::std::size_t kSize = 32;
     ::std::array<T, kSize> values{};
     ::std::size_t size = 0;
 
@@ -222,7 +231,13 @@ template <class T> struct Boundary {
 // The boundary values of a number, the smallest first.
 template <class T> constexpr Boundary<T> boundary() {
     Boundary<T> out;
-    if constexpr (::std::is_same_v<T, bool>) {
+    if constexpr (is_optional<T>) {
+        out.add(::std::nullopt);
+        constexpr auto inner = boundary<typename T::value_type>();
+        for (::std::size_t i = 0; i < inner.size; ++i) {
+            out.add(inner.values[i]);
+        }
+    } else if constexpr (::std::is_same_v<T, bool>) {
         out.add(false);
         out.add(true);
     } else {
@@ -281,7 +296,12 @@ template <class T> T generate(Random &random, ::std::uint64_t *pick) {
         }
         const ::std::uint64_t bits = random.next();
         const ::std::uint64_t value = random.next();
-        if constexpr (::std::is_same_v<T, bool>) {
+        if constexpr (is_optional<T>) {
+            if ((bits & 3U) == 0) {
+                return ::std::nullopt;
+            }
+            return generate<typename T::value_type>(random, nullptr);
+        } else if constexpr (::std::is_same_v<T, bool>) {
             return (bits & 1U) != 0;
         } else {
             switch (bits % 4) {
@@ -326,6 +346,15 @@ template <class T> bool simplify(T &value, ::std::uint64_t n) {
         }
         value = static_cast<T>(number);
         return true;
+    } else if constexpr (is_optional<T>) {
+        if (!value) {
+            return false;
+        }
+        if (n == 0) {
+            value.reset();
+            return true;
+        }
+        return simplify(*value, n - 1);
     } else {
         if (value == T{0}) {
             return false;

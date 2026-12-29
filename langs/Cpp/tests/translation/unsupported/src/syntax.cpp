@@ -202,3 +202,29 @@ LEANFRAN_MODEL std::int32_t calls_other_namespace(std::int32_t a) {
     return outer::app::supported(a);
 }
 } // namespace noise
+
+#include <optional>
+
+namespace noise {
+LEANFRAN_MODEL std::int32_t fallthrough(std::int32_t a) {
+    switch (a) {
+    case 1:
+        a++;
+    default:
+        return a;
+    }
+}
+
+LEANFRAN_MODEL std::int32_t boolean_switch(bool b) {
+    switch (b) {
+    case true:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+LEANFRAN_MODEL std::int32_t unguarded(std::optional<std::int32_t> value) {
+    return *value;
+}
+} // namespace noise

@@ -10,7 +10,7 @@ const Fail = project.Fail;
 const Source = project.Source;
 
 /// Raise this when the translation of an unchanged function changes.
-pub const translator_version = "1";
+pub const translator_version = "2";
 
 pub const Type = enum {
     bool,
@@ -22,6 +22,30 @@ pub const Type = enum {
     i16,
     i32,
     i64,
+    @"?bool",
+    @"?u8",
+    @"?u16",
+    @"?u32",
+    @"?u64",
+    @"?i8",
+    @"?i16",
+    @"?i32",
+    @"?i64",
+
+    pub fn payload(self: Type) ?Type {
+        return switch (self) {
+            .@"?bool" => .bool,
+            .@"?u8" => .u8,
+            .@"?u16" => .u16,
+            .@"?u32" => .u32,
+            .@"?u64" => .u64,
+            .@"?i8" => .i8,
+            .@"?i16" => .i16,
+            .@"?i32" => .i32,
+            .@"?i64" => .i64,
+            else => null,
+        };
+    }
 
     pub fn lean(self: Type) []const u8 {
         return switch (self) {
@@ -34,6 +58,7 @@ pub const Type = enum {
             .i16 => "Int16",
             .i32 => "Int32",
             .i64 => "Int64",
+            inline else => |ty| "(Option " ++ comptime ty.payload().?.lean() ++ ")",
         };
     }
 
@@ -51,11 +76,12 @@ pub const Type = enum {
             .u16, .i16 => 16,
             .u32, .i32 => 32,
             .u64, .i64 => 64,
+            else => unreachable,
         };
     }
 
     pub fn contains(self: Type, n: i128) bool {
-        if (self == .bool) return false;
+        if (self == .bool or self.payload() != null) return false;
         const one: i128 = 1;
         if (self.signed()) {
             const half = one << (self.width() - 1);
@@ -220,6 +246,15 @@ fn directives(ctx: *Context, source: *const Source) Fail![]const Directive {
 
 pub fn typeOf(source: *const Source, node: Ast.Node.Index) ?Type {
     const tree = &source.tree;
+    if (tree.nodeTag(node) == .optional_type) {
+        const child = tree.nodeData(node).node;
+        if (tree.nodeTag(child) != .identifier) return null;
+        const name = tree.tokenSlice(tree.nodeMainToken(child));
+        inline for (@typeInfo(Type).@"enum".field_names) |field| {
+            if (field[0] == '?' and std.mem.eql(u8, field[1..], name)) return @field(Type, field);
+        }
+        return null;
+    }
     if (tree.nodeTag(node) != .identifier) return null;
     return std.meta.stringToEnum(Type, tree.tokenSlice(tree.nodeMainToken(node)));
 }

@@ -143,7 +143,7 @@ private def Context.layout (c : Context) (owner indent : String) (v : Variant) :
     (v.trivial?.map fun i => entry "trivial" (toString i)).getD "" ++
     rows "fields" (v.fields.map (c.field owner)) ++ rows "deciders" (v.deciders.map c.decider)
 
-private def Context.typeCode (c : Context) (t : TypeDef) : String := Id.run do
+private def Context.typeCode (c : Context) (docs : Std.HashMap Name String) (t : TypeDef) : String := Id.run do
   let member (f : Field) := s!"{ident f.ident}: {c.type t.ident f.desc}"
   let name := s!"            .lean_name = {quoteZig t.schema},\n"
   let tag (v : Variant) := s!".zig_name = {quoteZig v.ident}, .json_name = {quoteZig v.lean}, .tag = {v.tag}"
@@ -159,7 +159,7 @@ private def Context.typeCode (c : Context) (t : TypeDef) : String := Id.run do
   let late := if c.cycles.contains t.ident then
       s!"\nfn desc_{c.index[t.ident]!}() lf.Desc \{\n    return {ident t.ident}.leanfran_desc;\n}\n"
     else ""
-  return s!"\n/// `{commentText (t.lean.toString)}`\npub const {ident t.ident} = {keyword} \{\n" ++
+  return s!"\n/// `{commentText (t.lean.toString)}`\n{docs.getD t.lean ""}pub const {ident t.ident} = {keyword} \{\n" ++
     String.join (members.toList.map (s!"    {·},\n")) ++
     s!"\n    pub const leanfran_desc: lf.Desc = .\{\n        .{kind} = .\{\n{name}{entries}        },\n    };\n};\n{late}"
 
@@ -178,7 +178,7 @@ private def Context.deciderCode (c : Context) (d : Decider) (i : Nat) : Except S
     (if d.params.isEmpty then "    _ = args_;\n" else "") ++
     s!"    const r = try {c.ir.method d.invariant.decider}({Emit.commas args});\n{drops}    return rt.box(r);\n}\n"
 
-private def Context.function (c : Context) (names : Std.HashSet String) (f : PublicFn) (name : String)
+private def Context.function (c : Context) (docs : Std.HashMap Name String) (names : Std.HashSet String) (f : PublicFn) (name : String)
     (method : String) : String := Id.run do
   let effect := f.effect
   let mut used := names
@@ -216,7 +216,7 @@ private def Context.function (c : Context) (names : Std.HashSet String) (f : Pub
       s!"lf.fromLean(&h, cx.gpa, {type}, {c.desc none f.result}, rt.object.lean_ctor_get(t_1, 0))"
     else s!"lf.fromRepr(&h, cx.gpa, {type}, {c.desc none f.result}, t_1)"
   return s!"\n/// `{commentText (f.source.toString)}`\n" ++
-    s!"pub fn {ident name}({Emit.commas (#[s!"cx: {context}"] ++ params)}) {error}!{type} \{\n" ++
+    s!"{docs.getD f.source ""}pub fn {ident name}({Emit.commas (#[s!"cx: {context}"] ++ params)}) {error}!{type} \{\n" ++
     s!"    var h: rt.Heap = {if effect == .pure then ".init(cx)" else ".initIo(cx)"};\n    defer h.deinit();\n" ++
     (if params.isEmpty then "" else "    var t_0: lf.PathBuf = .init();\n") ++ convert ++
     s!"    const t_1 = try {method}({Emit.commas args});\n{drops}{failure}" ++
@@ -225,7 +225,7 @@ private def Context.function (c : Context) (names : Std.HashSet String) (f : Pub
 
 /-- The declarations of the public types and functions. A function that a host function replaces, or that calls one,
     also has a copy `_spec_<name>`, which runs only Lean code. The array has the Lean and the Zig names of the copies. -/
-def publicCode (module : PublicModule) (ir : Emit.Output) : Except String (String × Array (Name × String)) := do
+def publicCode (module : PublicModule) (ir : Emit.Output) (docs : Std.HashMap Name String) : Except String (String × Array (Name × String)) := do
   let types := module.state.types
   let index := types.zipIdx.foldl (fun m (t, i) => m.insert t.ident i) {}
   let c : Context := {module, ir, index, cycles := cyclesOf types true, nested := cyclesOf types false}
@@ -242,8 +242,8 @@ def publicCode (module : PublicModule) (ir : Emit.Output) : Except String (Strin
       specs := specs.push (f.source, name)
   let deciders ← module.state.deciders.mapIdxM fun i d => c.deciderCode d i
   let all := names
-  let code := String.join <| (types.map c.typeCode ++
-    functions.map (fun (f, name, method) => c.function all f name method) ++ deciders).toList
+  let code := String.join <| (types.map (c.typeCode docs) ++
+    functions.map (fun (f, name, method) => c.function docs all f name method) ++ deciders).toList
   return (code, specs)
 
 /-! ## Functions of the host -/

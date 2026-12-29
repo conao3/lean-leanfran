@@ -9,7 +9,7 @@ scratch=$(mktemp -d "$backend/test-out/model.XXXXXXXX")
 trap 'rm -rf "$scratch"' EXIT
 
 cd "$backend"
-lake build LeanCppLib LeanCppTest.Verify.Model
+stdbuf -oL lake build -v LeanCppLib LeanCppTest.Verify.Model
 source_file=tests/translation/model.cpp
 
 export NIX_HARDENING_ENABLE=""
@@ -18,7 +18,13 @@ sanitize=(-fno-wrapv -fsanitize=undefined -fno-sanitize-recover=all)
 
 "$single" "${flags[@]}" "$source_file" -o "$scratch/inputs"
 "$scratch/inputs" --inputs >"$scratch/inputs.txt"
-lake env lean --run LeanCppTest/Verify/Model.lean <"$scratch/inputs.txt" >"$scratch/lean.txt"
+{
+    printf 'i32 unwrap 7 1\ni32 unwrap 7 0\n'
+    cat "$scratch/inputs.txt"
+} | lake env lean --run LeanCppTest/Verify/Model.lean >"$scratch/all.txt"
+[[ $(sed -n '1p' "$scratch/all.txt") == 'i32 unwrap 7 1 = 7' ]]
+[[ $(sed -n '2p' "$scratch/all.txt") == 'i32 unwrap 7 0 = !emptyOptional' ]]
+tail -n +3 "$scratch/all.txt" >"$scratch/lean.txt"
 test "$(wc -l <"$scratch/lean.txt")" -eq "$(wc -l <"$scratch/inputs.txt")"
 
 grep -Fxq 'i64 loop 99 1 = 0' "$scratch/lean.txt"

@@ -9,7 +9,7 @@ open Leanfran.Module (Function Job Summary)
 
 namespace LeanCpp
 
-def generatorVersion : String := "1"
+def generatorVersion : String := "2"
 
 /-- The embedded block that a module belongs to. -/
 structure BlockInfo where
@@ -93,6 +93,17 @@ private def bridges (env : Environment) (hosts : Array (String × HostFunction))
     unless headers.contains host.header do headers := headers.push host.header
   return (if text.isEmpty then "" else "\nnamespace {\n" ++ text ++ "\n} // namespace\n", headers.qsort (· < ·))
 
+private def publicDocs (m : Marshal.PublicModule) : CoreM (Std.HashMap Name String) := do
+  let mut docs : Std.HashMap Name String := {}
+  for n in (m.state.types.map fun t => t.lean) ++ (m.functions.map fun f => f.source) do
+    if let some doc ← Lean.findDocString? (← getEnv) n then
+      let lines := doc.trimAscii.toString.splitOn "\n"
+      let comment := String.join <| lines.map fun line =>
+        let line := (line.replace "\r" "").trimAsciiEnd.toString
+        "/// " ++ line ++ (if line.endsWith "\\" then " ." else "") ++ "\n"
+      docs := docs.insert n comment
+  return docs
+
 /-- The name of the header of the specs of a block, without its extension. -/
 def specStem (stem : String) : String := s!"leanfran_spec_{stem}"
 
@@ -107,7 +118,8 @@ private def generateSpecs (job : Job Options) (ns stem : String) (dir : System.F
     if all.contains n || !env.contains n || (IR.findEnvDecl env (Marshal.leanTarget env n)).isNone then all else all.push n
   let m ← (Marshal.collectPublic job.module (job.namespace?.getD job.module) #[] (roots.qsort Name.lt) origin).run'
   let codes ← if m.functions.any (·.sig.io) then (Marshal.ioErrorCodes).run' else pure #[]
-  let files := Marshal.publicSource generatorVersion origin m codes
+  let docs ← publicDocs m
+  let files := Marshal.publicSource generatorVersion origin m codes docs
   let targets := m.functions.map (·.target.name) ++ files.deciders.map (·.2)
   let ir ← match Emit.generate env targets runtimeExterns (specs := true) (methods := false) with
     | .ok ir => pure ir
@@ -139,7 +151,8 @@ def generate (job : Job Options) : CoreM Summary := do
   let bindings := job.typeModules.map fun t => (t.ns, Marshal.Origin.ofBinding t.target)
   let m ← (Marshal.collectPublic job.module (job.namespace?.getD job.module) types roots origin bindings shared).run'
   let codes ← if m.functions.any (·.sig.io) then (Marshal.ioErrorCodes).run' else pure #[]
-  let files := Marshal.publicSource generatorVersion origin m codes
+  let docs ← publicDocs m
+  let files := Marshal.publicSource generatorVersion origin m codes docs
   let targets := m.functions.map (·.target.name) ++ files.deciders.map (·.2)
   let ir ← match Emit.generate (← getEnv) targets runtimeExterns with
     | .ok ir => pure ir

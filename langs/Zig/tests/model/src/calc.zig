@@ -120,6 +120,26 @@ pub fn choose(a: u32, b: u32, c: bool) u32 {
     return if (c and y != 5) y / b else @panic("a \"quoted\"\n\\message é");
 }
 
+fn optional_identity(x: ?i8) ?i8 {
+    return switch (x == null) {
+        true => null,
+        false => x.?,
+    };
+}
+
+// leanfran:model ensures=any:facts.any2
+pub fn optional_cases(a: u8, b: i8) i8 {
+    const value: ?i8 = switch (a) {
+        0, 2...5 => null,
+        1 => b + 1,
+        else => b,
+    };
+    return switch (a) {
+        0 => value.?,
+        else => optional_identity(value) orelse (b - 1),
+    };
+}
+
 // leanfran:model ensures=any:facts.any2
 pub fn cases(a: u8, b: i8) i8 {
     var x: i8 = b;

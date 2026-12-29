@@ -2,10 +2,13 @@
 
 #include <pass.hpp>
 
+#include <optional>
 #include <stdexcept>
 #include <string>
 
 LEANFRAN_BLOCK(pass, R"lean(
+def present (x : Option Int32) : Bool := x.isSome
+def extract (x : Option Int32) : Int32 := x.getD 0
 def same8 (x : Int8) : Int8 := x
 def same16 (x : Int16) : Int16 := x
 def same32 (x : Int32) : Int32 := x
@@ -32,6 +35,9 @@ def text (x : Int32) : Bool := (toString x).length > 0
 namespace api {
 
 Side turn(Side side) noexcept { return side; }
+
+LEANFRAN_MODEL("refines=extract", "requires=present")
+std::int32_t extract(std::optional<std::int32_t> x) { return *x; }
 
 LEANFRAN_MODEL("refines=same8")
 std::int8_t s8(std::int8_t x) noexcept { return x; }

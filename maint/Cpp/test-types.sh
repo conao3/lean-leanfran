@@ -68,14 +68,14 @@ leanfran_cli=$(realpath ../../.lake/build/bin/leanfran)
 # The version check of a generated header: a runtime of a later generator version accepts the file, and one of
 # another ABI does not.
 versions() {
-  local dir="$out/versions" check='LEANFRAN_CPP_ABI_VERSION == 1 && LEANFRAN_CPP_GENERATOR_VERSION >= 1'
+  local dir="$out/versions" check='LEANFRAN_CPP_ABI_VERSION == 1 && LEANFRAN_CPP_GENERATOR_VERSION >= 2'
   local flags=(-std=c++20 -Wall -Wextra -Werror -Iinclude)
   rm -rf "$dir"
   mkdir -p "$dir"/{older,abi}
   cp "$types_fixture"/generated/shapes.{hpp,cpp} "$dir/older/"
   cp "$types_fixture/generated/shapes.hpp" "$dir/abi/"
   grep -Fq "$check" "$dir/older/shapes.hpp"
-  sed -i.bak 's/LEANFRAN_CPP_GENERATOR_VERSION >= 1/LEANFRAN_CPP_GENERATOR_VERSION >= 0/' "$dir/older/shapes.hpp"
+  sed -i.bak 's/LEANFRAN_CPP_GENERATOR_VERSION >= 2/LEANFRAN_CPP_GENERATOR_VERSION >= 0/' "$dir/older/shapes.hpp"
   sed -i.bak 's/LEANFRAN_CPP_ABI_VERSION == 1/LEANFRAN_CPP_ABI_VERSION == 99/' "$dir/abi/shapes.hpp"
   grep -Fq 'LEANFRAN_CPP_GENERATOR_VERSION >= 0' "$dir/older/shapes.hpp"
   printf '%s\n' '#include "shapes.hpp"' 'int main() {' \
@@ -88,7 +88,7 @@ versions() {
     echo "test-types: a header of another ABI must not compile" >&2
     return 1
   fi
-  grep -Fq 'requires a compatible leanfran-cpp runtime (ABI 1, generator >= 1)' "$dir/abi/errors" || {
+  grep -Fq 'requires a compatible leanfran-cpp runtime (ABI 1, generator >= 2)' "$dir/abi/errors" || {
     cat "$dir/abi/errors" >&2
     return 1
   }

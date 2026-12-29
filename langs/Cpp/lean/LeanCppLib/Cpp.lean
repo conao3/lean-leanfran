@@ -12,11 +12,16 @@ inductive Exc where
   | signedOverflow
   | divisionByZero
   | invalidShift
+  | emptyOptional
   | missingReturn
   | fuelExhausted
   deriving BEq, DecidableEq, Repr, Inhabited
 
 abbrev M (α : Type) := Except Exc α
+
+def unwrap : Option α → M α
+  | some x => .ok x
+  | none => .error .emptyOptional
 
 class IntType (α : Type) where
   width : Nat

@@ -41,9 +41,9 @@ private def Context.moved (c : Context) (f : Field) : String :=
 
 private def friendAccess : String := line 1 s!"friend struct {access};"
 
-private def Context.declaration (c : Context) (t : TypeDef) : String :=
+private def Context.declaration (c : Context) (docs : Std.HashMap Name String) (t : TypeDef) : String :=
   let type := t.ident
-  let comment := s!"// Lean: {t.lean}\n"
+  let comment := s!"// Lean: {t.lean}\n" ++ docs.getD t.lean ""
   comment ++ match t.kind with
   | .enumeration vs =>
     let width := if vs.size ≤ 256 then 8 else if vs.size ≤ 65536 then 16 else 32
@@ -196,7 +196,7 @@ private def includeGuard (origin : Origin) : String :=
   s!"LEANFRAN_HPP_4{"_1".intercalate ((origin.ns.splitOn "::").map escape)}_4{escape origin.header}"
 
 def publicSource (generator : String) (origin : Origin) (m : PublicModule)
-    (ioCodes : Array (Nat × Nat)) : PublicSource := Id.run do
+    (ioCodes : Array (Nat × Nat)) (docs : Std.HashMap Name String) : PublicSource := Id.run do
   let c := Context.make origin m.state
   let types := m.state.types.filter (!·.external)
   let byName : Std.HashMap (String × String) TypeDef :=
@@ -222,7 +222,7 @@ def publicSource (generator : String) (origin : Origin) (m : PublicModule)
   let values (f : PublicFn) := f.sig.params.filterMap fun | .value n _ => some n | .world => none
   let api (f : PublicFn) :=
     let start := if f.sig.result == .unit then "" else "[[nodiscard]] "
-    s!"// Lean: {f.source}\n{start}{c.prototype f (values f)};\n"
+    s!"// Lean: {f.source}\n{docs.getD f.source ""}{start}{c.prototype f (values f)};\n"
   let guard := includeGuard origin
   let header (block : String) :=
     s!"#ifndef {guard}\n#define {guard}\n\n" ++
@@ -235,7 +235,7 @@ def publicSource (generator : String) (origin : Origin) (m : PublicModule)
     s!"              \"this file requires a compatible leanfran-cpp runtime (ABI 1, generator >= {generator})\");\n\n" ++
     block ++
     s!"namespace {ns} \{\n\n" ++ String.join (types.map forward).toList ++
-    String.join (types.map ("\n" ++ c.declaration ·)).toList ++
+    String.join (types.map fun t => "\n" ++ c.declaration docs t).toList ++
     (if types.isEmpty then "" else "\n// For generated files and `leanfran/json.hpp`.\n") ++
     String.join (types.flatMap fun t => (hookPrototypes c t).map (·.2 ++ ";\n")).toList ++
     String.join (m.functions.map ("\n" ++ api ·)).toList ++ s!"\n} // namespace {ns}\n\n#endif\n"

@@ -5,8 +5,8 @@ cd "$(dirname "$0")/../../langs/Zig"
 export ZIG_GLOBAL_CACHE_DIR=${ZIG_GLOBAL_CACHE_DIR:-$PWD/test-out/zig-global-cache}
 out=$PWD/test-out/diff
 mkdir -p "$out" "$ZIG_GLOBAL_CACHE_DIR"
-lake -d ../.. build -q leanfran
-lake build -q --wfail LeanZigTest zig-oracle
+stdbuf -oL lake -d ../.. build -v leanfran
+stdbuf -oL lake build -v --wfail LeanZigTest zig-oracle
 
 # generate <module> <file> [<option>...]
 generate() {

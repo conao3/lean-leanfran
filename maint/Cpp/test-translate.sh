@@ -11,7 +11,7 @@ scratch=$(mktemp -d "$backend/test-out/translate.XXXXXXXX")
 trap 'rm -rf "$scratch"' EXIT
 
 cd "$backend"
-lake build LeanCppTest.Verify.Main
+stdbuf -oL lake build -v LeanCppTest.Verify.Main
 translate() { lake env lean --run LeanCppTest/Verify/Main.lean "$@"; }
 fixtures="$backend/tests/translation"
 include='{"cxxflags": ["-Iinclude"]}'
@@ -226,7 +226,7 @@ flags=(-std=c++20 -Wall -Wextra -Werror -pedantic -Wno-unused-function -Wno-retu
     -I "$scratch" -I "$fixtures/fixture" -I "$fixtures/fixture/include")
 sanitize=(-fno-wrapv -fsanitize=undefined -fno-sanitize-recover=all)
 
-(cd "$project" && lake build --wfail oracle) &
+(cd "$project" && stdbuf -oL lake build -v --wfail oracle) &
 oracle=$!
 "$single" "${flags[@]}" "$fixtures/driver.cpp" -o "$scratch/inputs"
 "$scratch/inputs" --inputs >"$scratch/inputs.txt"
