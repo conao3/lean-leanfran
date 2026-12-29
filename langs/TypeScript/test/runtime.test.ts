@@ -1,11 +1,13 @@
 import { closeSync, openSync } from "node:fs"
 import { isatty } from "node:tty"
-import { afterEach, describe, expect, test } from "vite-plus/test"
+import { afterEach, describe, expect, test, vi } from "vite-plus/test"
 import * as L from "../src/runtime/index.ts"
+import { ByteArray, jsonSchemaOf, parse, stringify } from "../src/schema/index.ts"
 
 const nodePlatform = L.getPlatform()
 
 afterEach(() => {
+  vi.restoreAllMocks()
   L.setPlatform(nodePlatform)
 })
 
@@ -164,7 +166,68 @@ describe("reference counts", () => {
   })
 })
 
+test("UTF-8 extraction preserves an initial BOM at a byte boundary", () => {
+  expect(L.lean_string_utf8_extract("a\uFEFFb", 1n, 5n)).toBe("\uFEFFb")
+})
+
+test("ByteArray copies typed buffers and validates JSON bytes before conversion", () => {
+  const bytes = Uint8Array.of(0, 255)
+  const lean = L.toLean(ByteArray.desc, bytes, "data")
+  bytes[0] = 99
+  const result = L.toTs(ByteArray.desc, lean)
+  expect(result).toEqual(Uint8Array.of(0, 255))
+  expect(result).not.toBe(lean)
+  expect(stringify(ByteArray, result)).toBe("[0,255]")
+  expect(parse(ByteArray, "[0,255]")).toEqual(result)
+  for (const bad of ["[-1]", "[256]", "[3.5]", '["1"]', "[null]"]) {
+    expect(() => parse(ByteArray, bad)).toThrow()
+  }
+  expect(jsonSchemaOf(ByteArray.desc, "draft-2020-12")).toMatchObject({
+    type: "array",
+    items: { type: "integer", minimum: 0, maximum: 255 },
+  })
+})
+
 describe("platform", () => {
+  test("short writes resume at the first unwritten byte and stop on zero progress", () => {
+    const fs = process.getBuiltinModule("node:fs")
+    const write = vi.spyOn(fs, "writeSync").mockReturnValueOnce(2).mockReturnValueOnce(1)
+    const data = Uint8Array.of(4, 5, 6)
+    nodePlatform.writeFd(9999, data)
+    expect(write).toHaveBeenNthCalledWith(1, 9999, data, 0, 3)
+    expect(write).toHaveBeenNthCalledWith(2, 9999, data, 2, 1)
+    write.mockReturnValueOnce(0)
+    expect(() => nodePlatform.writeFd(9999, data)).toThrow("no progress")
+  })
+
+  test("EAGAIN becomes IO.Error.resourceExhausted", () => {
+    const fs = process.getBuiltinModule("node:fs")
+    vi.spyOn(fs, "readSync").mockImplementationOnce(() => {
+      throw Object.assign(new Error("try again"), { code: "EAGAIN", errno: -11 })
+    })
+    const res = L.lean_io_prim_handle_read({ fd: 9999 }, 1n)
+    expect(L.lean_io_result_is_ok(res)).toBe(false)
+    expect(L.lean_tag(L.lean_io_result_get_error(res))).toBe(14)
+  })
+
+  test("console streams retain separate partial characters across flush", () => {
+    const out = vi.spyOn(console, "log").mockImplementation(() => {})
+    const err = vi.spyOn(console, "error").mockImplementation(() => {})
+    L.setPlatform(L.browserPlatform)
+    const bytes = L.encodeUtf8("\uFEFF😀")
+    L.browserPlatform.writeStdout(bytes.subarray(0, 4))
+    L.browserPlatform.writeStderr(bytes.subarray(0, 1))
+    L.lean_trampoline(L.lean_apply(L.lean_ctor_get(L.lean_get_stdout(), 0), [undefined]))
+    expect(out).toHaveBeenCalledWith("\uFEFF")
+    expect(err).not.toHaveBeenCalled()
+    L.browserPlatform.writeStderr(bytes.subarray(1))
+    L.browserPlatform.writeStdout(bytes.subarray(4))
+    L.browserPlatform.writeStdout("\n")
+    L.browserPlatform.writeStderr("\n")
+    expect(out).toHaveBeenLastCalledWith("😀")
+    expect(err).toHaveBeenCalledWith("\uFEFF😀")
+  })
+
   test("OS operations return IO.Error.unsupportedOperation without Node", () => {
     L.setPlatform(L.browserPlatform)
     const res = L.lean_io_prim_handle_mk("input.txt", 0)

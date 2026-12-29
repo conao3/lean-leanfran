@@ -24,6 +24,7 @@ export interface Platform {
   target: string
   writeStdout(data: string | Uint8Array): void
   writeStderr(data: string | Uint8Array): void
+  flushStream?(fd: number): void
   // Reads up to `buf.length` bytes from `fd` into `buf`; 0 is end of file.
   readFd(fd: number, buf: Uint8Array): number
   writeFd(fd: number, data: Uint8Array): void
@@ -35,17 +36,28 @@ export interface Platform {
   setExitCode(code: number): void
 }
 
-function consoleWriter(log: (s: string) => void): (data: string | Uint8Array) => void {
+function consoleWriter(log: (s: string) => void) {
+  const decoder = new TextDecoder("utf-8", { ignoreBOM: true })
   let pending = ""
-  return (data) => {
-    pending += typeof data === "string" ? data : decodeUtf8(data)
+  function write(data: string | Uint8Array): void {
+    const bytes = typeof data === "string" ? encodeUtf8(data) : data
+    pending += decoder.decode(bytes, { stream: true })
     const nl = pending.lastIndexOf("\n")
     if (nl >= 0) {
       log(pending.slice(0, nl))
       pending = pending.slice(nl + 1)
     }
   }
+  function flush(): void {
+    // Keep any incomplete UTF-8 sequence for the next write.
+    if (pending) log(pending)
+    pending = ""
+  }
+  return { write, flush }
 }
+
+const stdout = consoleWriter((s) => console.log(s))
+const stderr = consoleWriter((s) => console.error(s))
 
 function unsupported(op: string): never {
   const e = new Error(`${op} is not supported on ${platform.target}`)
@@ -55,8 +67,12 @@ function unsupported(op: string): never {
 
 export const browserPlatform: Platform = {
   target: "browser",
-  writeStdout: consoleWriter((s) => console.log(s)),
-  writeStderr: consoleWriter((s) => console.error(s)),
+  writeStdout: stdout.write,
+  writeStderr: stderr.write,
+  flushStream(fd) {
+    if (fd === 1) stdout.flush()
+    if (fd === 2) stderr.flush()
+  },
   readFd: () => unsupported("reading a file descriptor"),
   writeFd: () => unsupported("writing a file descriptor"),
   openFile: () => unsupported("opening a file"),
@@ -408,7 +424,10 @@ function mkStream(fields: Fn[]): Ctor {
 
 function mkWriteStream(fd: number, write: (data: string | Uint8Array) => void): Ctor {
   return mkStream([
-    () => lean_io_result_mk_ok(0),
+    () => {
+      platform.flushStream?.(fd)
+      return lean_io_result_mk_ok(0)
+    },
     (_n: Obj) => lean_io_result_mk_ok(new Uint8Array(0)),
     (buf: Obj) => {
       write(asBytes(buf))
@@ -594,7 +613,8 @@ export function lean_io_prim_handle_read(h: Obj, n: bigint): Obj {
   return ioAction(() => readBytes(asHandle(h).fd, Number(n)))
 }
 
-export function lean_io_prim_handle_flush(_h: Obj): Obj {
+export function lean_io_prim_handle_flush(h: Obj): Obj {
+  platform.flushStream?.(asHandle(h).fd)
   return lean_io_result_mk_ok(0)
 }
 

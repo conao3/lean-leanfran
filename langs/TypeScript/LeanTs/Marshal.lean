@@ -58,7 +58,7 @@ def isJsIdent (s : String) : Bool :=
     start c && cs.all fun c => start c || (c.isDigit && c.toNat < 128)
 
 inductive Desc where
-  | nat | int | bool | char | string | float | float32 | unit
+  | bytes | nat | int | bool | char | string | float | float32 | unit
   | uint (bits : Nat)
   | sint (bits : Nat)
   | usize | isize
@@ -77,6 +77,7 @@ def arrayElem (s : String) : String :=
   if s.contains '|' || s.contains '&' || s.startsWith "readonly " then s!"({s})" else s
 
 partial def Desc.code (s : Settings) (lazy : Bool) : Desc → String
+  | .bytes => "L.byteArrayDesc"
   | .nat => "L.natDesc"
   | .int => "L.intDesc"
   | .bool => "L.boolDesc"
@@ -104,6 +105,7 @@ partial def Desc.code (s : Settings) (lazy : Bool) : Desc → String
 def finIsNumber (n : Nat) : Bool := n ≤ 2 ^ 32
 
 partial def Desc.outType (s : Settings) : Desc → String
+  | .bytes => "Uint8Array"
   | .nat | .int | .usize | .isize => "bigint"
   | .uint b | .sint b => if b == 64 then "bigint" else "number"
   | .bool => "boolean"
@@ -120,6 +122,7 @@ partial def Desc.outType (s : Settings) : Desc → String
   | .model _ _ o _ => o
 
 partial def Desc.jsonType (s : Settings) : Desc → String
+  | .bytes => "readonly number[]"
   | .nat | .int | .usize | .isize | .fin _ => "bigint | number | string"
   | .uint b | .sint b => if b == 64 then "bigint | number | string" else "number"
   | .bool => "boolean"
@@ -184,6 +187,7 @@ structure TypeDef where
   pretty : String
   kind : TypeKind
   exported : Bool := true
+  doc? : Option String := none
   deriving Inhabited
 
 structure ModelRef where
@@ -215,7 +219,7 @@ abbrev MarshalM := StateRefT MarshalState (ReaderT MarshalCfg MetaM)
 
 def tagKeyClash : String := "tagKey clash: "
 
-def typeReserved : List String := ["Obj", "Object"]
+def typeReserved : List String := ["Obj", "Object", "Uint8Array"]
 
 def typeIdentOf (strip c : Name) (args : Array String) : String :=
   let comps := (stripName strip c).components.map fun n => (sanitize (componentString n)).capitalize
@@ -282,6 +286,7 @@ partial def descOf (t : Lean.Expr) : MarshalM Desc := do
   let option : Desc → MarshalM Desc
     | .option _ => do throwError "nested `Option` `{t}` (`none` and `some none` are both `{(← read).settings.option}`)"
     | d => pure (.option d)
+  if c == ``ByteArray then return .bytes
   if let some d ← builtin? constructors descOf option c args then return d
   match ← resolveNamed c t with
   | .named name type alias? => namedDesc name type type.getAppArgs alias?
@@ -335,7 +340,8 @@ partial def namedDesc (c : Name) (t : Lean.Expr) (args : Array Lean.Expr) (alias
   modify fun s => { s with byType := s.byType.insert t d }
   try
     let td ← typeDef c t args ident alias? false
-    modify fun s => { s with types := s.types.push td }
+    let doc? ← Lean.findDocString? env td.lean
+    modify fun s => { s with types := s.types.push { td with doc? } }
   catch e =>
     modify fun s => { s with byType := s.byType.erase t, idents := s.idents.erase ident }
     throw e
@@ -365,7 +371,7 @@ partial def typeDef (c : Name) (t : Lean.Expr) (args : Array Lean.Expr) (ident :
         let raw := componentString names[i]!.eraseMacroScopes
         if ← isProp ty then
           let fname := if named then raw else s!"h{i}"
-          let (inv, bounds) ← readProof { root := `LeanTsGen, bounds := fixedBounds }
+          let (inv, bounds) ← readProof { root := `LeanTsGen, bounds := { fixedBounds with bytes := true } }
             cfg.strip ident ctorName fname valueFvars ty external
           for (j, b) in bounds do
             fields := fields.modify j fun fi => { fi with bounds := fi.bounds.push b }
@@ -413,11 +419,15 @@ structure PublicSig where
   result : Desc
   io : Bool
   type : String
+  doc? : Option String := none
+
+def PublicSig.hasWorld (sig : PublicSig) : Bool :=
+  sig.params.any (fun | .world => true | _ => false)
 
 def publicSig (name : Name) (ps : Array Param) : MarshalM PublicSig := do
   let type ← signatureText name
   let (params, result, io) ← valueSignature name ps.size
-    { ident := lowerCamel } descOf
-  return { params, result, io, type }
+    { ident := lowerCamel } descOf (allowBaseIO := true)
+  return { params, result, io, type, doc? := ← Lean.findDocString? (← getEnv) name }
 
 end LeanTs

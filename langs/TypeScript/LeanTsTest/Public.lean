@@ -67,6 +67,9 @@ def nested (xs : List (Option (Nat × String))) : Array (List Nat) :=
     | some (n, s) => [n, s.length]
     | none => []
 
+/-- Append a zero byte. A comment terminator like */ must be escaped. -/
+def appendZero (xs : ByteArray) : BaseIO ByteArray := pure (xs.push 0)
+
 def bytesOf (s : String) : List UInt8 := s.toUTF8.toList
 
 def ioEcho (s : String) : IO String := pure (s ++ "!")
@@ -102,6 +105,7 @@ def Point.new (n : Nat) : Point := ⟨n, n⟩
 
 def below (n : Nat) (_h : n < 10) : Nat := n
 
+/-- An ordered pair of endpoints. -/
 structure Range where
   lo : Nat
   hi : Nat

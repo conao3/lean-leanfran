@@ -94,7 +94,10 @@ def DescTable.get (s : Settings) (t : DescTable) (d : Desc) : String × DescTabl
     (n, { names := t.names.insert code n,
           defs := t.defs.push s!"const {n}: L.TypeDesc<{d.outType s}> = {code}" })
 
-def docComment (text : String) : String :=
+def docComment (text : String) (doc? : Option String := none) : String :=
+  let text := match doc? with
+    | none => text
+    | some doc => (doc.trimAscii.toString.replace "\n" "\n * ") ++ "\n *\n * " ++ text
   s!"/** {text.replace "*/" "*\\/"} */\n"
 
 def emitPublicFn (s : Settings) (subst : Std.HashMap Name Name) (specs : Std.HashSet Name) (f : PublicFn) (tbl : DescTable) (lazyIdx : Nat) : String × DescTable × Nat := Id.run do
@@ -123,7 +126,7 @@ def emitPublicFn (s : Settings) (subst : Std.HashMap Name Name) (specs : Std.Has
   let (pre, ret, lazyIdx) := expr (funRef (subst.getD f.lean f.lean)) lazyIdx
   let head := s!"({", ".intercalate sigParams.toList}): {f.sig.result.resultType s}"
   let exported := if f.path.size == 1 then "export " else ""
-  let src := pre ++ docComment s!"Lean `{f.lean} : {f.sig.type}`." ++
+  let src := pre ++ docComment s!"Lean `{f.lean} : {f.sig.type}`." f.sig.doc? ++
     s!"{exported}function {f.ident}{head} \{\n  return {ret}\n}\nL.leanName({f.ident}, {quoteString f.lean.toString})\n"
   if !specs.contains f.lean then return (src ++ "\n", tbl, lazyIdx)
   let (pre, ret, lazyIdx) := expr (funRef (Leanfran.Csimp.specName f.lean)) lazyIdx
@@ -335,7 +338,7 @@ def renderPublic (env : Environment) (s : Settings) (fns : Array PublicFn) (st :
   let mut schemas : Std.HashSet String := {}
   for td in st.types do
     if td.exported then
-      aliases := aliases ++ docComment s!"Lean `{td.pretty}`." ++
+      aliases := aliases ++ docComment s!"Lean `{td.pretty}`." td.doc? ++
         s!"export type {td.ident} = {td.outType s}\n" ++
         docComment s!"The JSON form of Lean `{td.pretty}`." ++
         s!"export type {td.ident}Input = {td.inType s}\n\n"

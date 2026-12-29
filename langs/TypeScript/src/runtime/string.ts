@@ -12,7 +12,7 @@ import {
 } from "./object.ts"
 
 const utf8enc = new TextEncoder()
-const utf8dec = new TextDecoder("utf-8", { fatal: false })
+const utf8dec = new TextDecoder("utf-8", { fatal: false, ignoreBOM: true })
 
 interface Utf8Entry {
   str: string
@@ -333,7 +333,7 @@ export function lean_string_from_utf8_unchecked(b: Obj): string {
 // ByteArray.validateUTF8 (extern lean_string_validate_utf8): Bool scalar.
 export function lean_string_validate_utf8(b: Obj): number {
   try {
-    new TextDecoder("utf-8", { fatal: true }).decode(asBytes(b))
+    new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(asBytes(b))
     return 1
   } catch {
     return 0

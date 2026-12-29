@@ -4,7 +4,7 @@
   "languages": {
     "typescript": {
       "inputs": {
-        "compiler": "13/4.37.1",
+        "compiler": "14/4.37.1",
         "library": "e2f1aa1537d866e13cba46e80c81b049a35e9293c96ee0e0310c097a1ae6e94f",
         "host": "",
         "proofs": "9219461f366a477764267e2a482adbc113f7ca843c6b80d0fc8cfa0885f01a6a"

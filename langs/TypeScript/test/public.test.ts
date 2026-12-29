@@ -58,6 +58,7 @@ describe("exports", () => {
       "Tree",
       "WrapLeanTsTestPublicLocalOp",
       "answer",
+      "appendZero",
       "applyDiscount",
       "big",
       "bump",
@@ -110,6 +111,15 @@ describe("exports", () => {
     expect(Object.keys(A).toSorted()).toEqual(Object.keys(P).toSorted())
     expect(Object.keys(P.Calc).toSorted()).toEqual(["add", "mul"])
   })
+})
+
+test("BaseIO returns bytes directly and the generated JSDoc escapes terminators", () => {
+  const bytes = Uint8Array.of(255)
+  expect(P.appendZero(bytes)).toEqual(Uint8Array.of(255, 0))
+  expect(bytes).toEqual(Uint8Array.of(255))
+  const src = readText("public.ts")
+  expect(src).toContain("Append a zero byte. A comment terminator like *\\/ must be escaped.")
+  expect(src).toContain("An ordered pair of endpoints.")
 })
 
 describe("summary", () => {

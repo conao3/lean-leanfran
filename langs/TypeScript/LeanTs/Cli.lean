@@ -14,7 +14,7 @@ namespace LeanTs.Cli
 
 /-- Version of the generated code. Raise it when the emitted code changes, together with
     `GENERATOR_VERSION` of `src/embed.ts`; `sync` checks it and puts it into its keys. -/
-def generatorVersion : String := "13"
+def generatorVersion : String := "14"
 
 structure Options where
   runtimePath : String
@@ -96,7 +96,7 @@ def bridges (r : Rendered) : MarshalM (Array Bridge) := r.tsExterns.mapM fun d =
   let sym := (tsExternTarget (← getEnv) d.name).getD ""
   let some target := parseTsTarget sym | throwError "{d.name}: malformed TypeScript extern {sym}"
   let sig ← publicSig d.name d.params
-  if sig.io then throwError "{d.name}: a TypeScript extern cannot be an IO action"
+  if sig.hasWorld then throwError "{d.name}: a TypeScript extern cannot be an IO action"
   let spec? := (r.subst.toList.find? (·.2 == d.name)).map (·.1) |>.filter r.specs.contains
   return { decl := d, sig, target, spec? := spec?.map Csimp.specName }
 

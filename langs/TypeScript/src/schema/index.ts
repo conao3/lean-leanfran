@@ -1,6 +1,7 @@
 import type { StandardJSONSchemaV1, StandardSchemaV1, StandardTypedV1 } from "@standard-schema/spec"
 import {
   boolDesc,
+  byteArrayDesc,
   charDesc,
   checkValue,
   float32Desc,
@@ -111,6 +112,7 @@ type Big = bigint | number | string
 
 export type Nat = bigint
 export type Int = bigint
+export type ByteArray = Uint8Array
 export type UInt8 = number
 export type UInt16 = number
 export type UInt32 = number
@@ -129,6 +131,8 @@ export type Unit = undefined
 
 export const Nat: LeanSchema<Big, bigint> = scalar(natDesc)
 export const Int: LeanSchema<Big, bigint> = scalar(intDesc)
+export const ByteArray: LeanSchema<readonly number[] | Uint8Array, Uint8Array> =
+  scalar(byteArrayDesc)
 export const UInt8: LeanSchema<number, number> = scalar(uintDesc(8))
 export const UInt16: LeanSchema<number, number> = scalar(uintDesc(16))
 export const UInt32: LeanSchema<number, number> = scalar(uintDesc(32))

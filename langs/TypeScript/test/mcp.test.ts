@@ -50,6 +50,8 @@ describe("leanfran MCP server", () => {
       "leanfran_status",
       "leanfran_sync",
       "leanfran_check",
+      "leanfran_generate",
+      "leanfran_config_check",
       "leanfran_counterexample",
     ])
   })
@@ -77,7 +79,9 @@ describe("leanfran MCP server", () => {
     expect([...VALID_LANGS]).toEqual(expectedLangs)
 
     for (const tool of MCP_TOOLS) {
-      if (tool.name === "leanfran_doctor") continue
+      if (["leanfran_doctor", "leanfran_generate", "leanfran_config_check"].includes(tool.name)) {
+        continue
+      }
       const props = asRecord(tool.inputSchema["properties"])
       const langProp = asRecord(props["lang"])
       expect(langProp["enum"]).toEqual(expectedLangs)
@@ -139,6 +143,41 @@ describe("leanfran MCP server", () => {
       expect(badCe.content[0].text).toContain("unsupported lang: cobol")
     } finally {
       rmSync(workDir, { recursive: true, force: true })
+    }
+  })
+
+  test("generate and config check pass separate CLI arguments and parse JSON", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "leanfran-mcp-"))
+    try {
+      const fake = join(dir, "leanfran")
+      writeFileSync(fake, '#!/bin/sh\necho "[]"\n', { mode: 0o755 })
+      process.env["LEANFRAN_CLI"] = fake
+      const generate = await callTool("leanfran_generate", { dir, check: true, only: "typescript" })
+      expect(generate.isError).toBe(false)
+      expect(JSON.parse(generate.content[0].text)).toMatchObject({
+        command: [
+          fake,
+          "generate",
+          "--dir",
+          dir,
+          "--check",
+          "--only",
+          "typescript",
+          "--output",
+          "json",
+        ],
+        parsed: [],
+      })
+      const config = await callTool("leanfran_config_check", { dir })
+      expect(config.isError).toBe(false)
+      expect(JSON.parse(config.content[0].text)).toMatchObject({
+        command: [fake, "config", "check", "--dir", dir, "--output", "json"],
+        parsed: [],
+      })
+      expect((await callTool("leanfran_generate", { check: "true" })).isError).toBe(true)
+      expect((await callTool("leanfran_generate", { only: "" })).isError).toBe(true)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
     }
   })
 

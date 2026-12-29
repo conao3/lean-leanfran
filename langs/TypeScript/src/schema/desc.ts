@@ -161,6 +161,8 @@ export function jsonSchemaOf(root: TypeDesc, target: string): Js {
         return { type: "number" }
       case "unit":
         return { type: "object", additionalProperties: false }
+      case "bytes":
+        return { type: "array", items: gen({ kind: "uint", bits: 8 }) }
       case "list":
       case "array":
         return { type: "array", items: gen(d.item) }

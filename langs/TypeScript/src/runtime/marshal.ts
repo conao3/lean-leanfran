@@ -7,6 +7,7 @@ import {
 } from "./io.ts"
 import {
   asArray,
+  asBytes,
   asCtor,
   asNat,
   asString,
@@ -72,6 +73,7 @@ export type Absent = "null" | "undefined"
 
 export type DescNode =
   | { readonly kind: "nat" | "int" | "bool" | "char" | "string" | "float" | "float32" | "unit" }
+  | { readonly kind: "bytes" }
   | { readonly kind: "uint" | "sint"; readonly bits: 8 | 16 | 32 | 64 }
   | { readonly kind: "usize" | "isize" }
   | { readonly kind: "list" | "array"; readonly item: TypeDesc }
@@ -139,6 +141,8 @@ export function sintDesc(bits: 8 | 16 | 32 | 64): TypeDesc {
 export function listDesc<T>(item: TypeDesc<T>): TypeDesc<T[]> {
   return { kind: "list", item }
 }
+
+export const byteArrayDesc: TypeDesc<Uint8Array> = { kind: "bytes" }
 
 export function arrayDesc<T>(item: TypeDesc<T>): TypeDesc<T[]> {
   return { kind: "array", item }
@@ -269,6 +273,8 @@ function expected(d: TypeDesc): string {
       return "a number"
     case "unit":
       return "undefined"
+    case "bytes":
+      return "a Uint8Array or an array of bytes"
     case "list":
     case "array":
       return "an array"
@@ -625,6 +631,18 @@ function encode(d: TypeDesc, v: unknown, path: readonly PropertyKey[], cx: Ctx):
     }
     case "unit":
       return isUnit(v, cx.json) ? 0 : bad()
+    case "bytes": {
+      if (v instanceof Uint8Array) return new Uint8Array(v)
+      if (!cx.json || !Array.isArray(v)) return bad()
+      const bytes = new Uint8Array(v.length)
+      for (let i = 0; i < v.length; i++) {
+        const n: unknown = v[i]
+        if (typeof n !== "number" || !Number.isInteger(n) || n < 0 || n > 255) {
+          cx.issues.push({ message: "expected a byte (0..255)", path: [...path, i] })
+        } else bytes[i] = n
+      }
+      return bytes
+    }
     case "list": {
       if (!Array.isArray(v)) return bad()
       const items: unknown[] = v
@@ -738,6 +756,7 @@ function check(
     case "int":
     case "usize":
     case "isize":
+    case "bytes":
     case "fin": {
       const before = issues.length
       const x = encode(d, v, path, { json: true, text, issues })
@@ -938,6 +957,8 @@ function decode(d: TypeDesc, x: Obj, loose = false): unknown {
       return lean_unbox(x)
     case "unit":
       return undefined
+    case "bytes":
+      return new Uint8Array(asBytes(x))
     case "list": {
       const out: unknown[] = []
       let cur = x
@@ -1039,6 +1060,8 @@ export function jsonValue(d: TypeDesc, v: unknown, big: boolean): unknown {
     case "float":
     case "float32":
       return floatJson(v)
+    case "bytes":
+      return v instanceof Uint8Array ? Array.from(v) : v
     case "unit":
       return {}
     case "list":

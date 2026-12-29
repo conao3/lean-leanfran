@@ -125,6 +125,30 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
     },
   },
   {
+    name: "leanfran_generate",
+    description: "Run [[generate]] tables from leanfran.toml or check their outputs.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        dir: { type: "string", description: "Project directory (defaults to current directory)." },
+        check: { type: "boolean", description: "Check freshness without writing files." },
+        only: { type: "string", minLength: 1, description: "Selector passed to --only." },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "leanfran_config_check",
+    description: "Validate leanfran.toml without building or generating files.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        dir: { type: "string", description: "Project directory (defaults to current directory)." },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
     name: "leanfran_counterexample",
     description:
       "Run deterministic random model tests with shrinking (LEANFRAN_RUNS and LEANFRAN_SEED) and extract counterexample diagnostics.",
@@ -189,6 +213,8 @@ async function runCompilerTool(
   args: {
     dir?: string | undefined
     lang?: unknown
+    check?: boolean
+    only?: string | undefined
     requireProved?: boolean | undefined
     outputJson?: boolean | undefined
   },
@@ -217,8 +243,10 @@ async function runCompilerTool(
   if (typeof args.lang === "string") {
     cliArgs.push("--lang", args.lang)
   }
-  cliArgs.push(subcommand)
+  cliArgs.push(...subcommand.split(" "))
   if (args.dir) cliArgs.push("--dir", resolve(args.dir))
+  if (args.check) cliArgs.push("--check")
+  if (args.only) cliArgs.push("--only", args.only)
   if (args.requireProved) cliArgs.push("--require", "proved")
   if (args.outputJson) cliArgs.push("--output", "json")
 
@@ -361,6 +389,24 @@ export async function callTool(
         content: [{ type: "text", text: JSON.stringify(report, null, 2) }],
         isError: !report.ok,
       }
+    }
+
+    if (name === "leanfran_generate" || name === "leanfran_config_check") {
+      const { dir, check, only } = rawArgs
+      const generate = name === "leanfran_generate"
+      if (dir !== undefined && typeof dir !== "string") throw new Error("dir must be a string")
+      if (check !== undefined && typeof check !== "boolean")
+        throw new Error("check must be boolean")
+      if (only !== undefined && (typeof only !== "string" || !only.trim())) {
+        throw new Error("only must be a non-empty string")
+      }
+      const res = await runCompilerTool(generate ? "generate" : "config check", {
+        dir,
+        check: generate && check === true,
+        only: generate ? only : undefined,
+        outputJson: true,
+      })
+      return { content: [{ type: "text", text: JSON.stringify(res, null, 2) }], isError: !res.ok }
     }
 
     if (name === "leanfran_status") {
