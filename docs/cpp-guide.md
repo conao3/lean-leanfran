@@ -308,6 +308,8 @@ The generated `.cpp` files link against the pure C++20 static runtime library `l
 - **Stack safety**: object release uses an intrusive iterative worklist, and `Box<T>` uses a thread-local iterative destruction queue, so releasing deep lists or trees uses constant stack space. Mutual and self tail calls execute through a trampoline.
 - **Thread safety**: generated pure functions and immutable values can be called and shared across threads concurrently because heap reference counts switch to atomic updates when shared via `lean_mark_mt` and `Box<T>` owner counts use `std::atomic`.
 
+Public types and functions in generated headers carry the Lean docstring as one `///` comment per line.
+
 Generated files contain no absolute paths. Commit `leanfran-cpp/` (generated headers, sources, `leanfran.mk`, `leanfran.cmake`, `leanfran-sync.sh`), `leanfran.manifest.json`, `leanfran.lock`, and `.leanfran/.gitignore`. Keep `.leanfran/cpp/workspace` out of version control.
 
 ## Commands
@@ -320,7 +322,7 @@ Set `LEANFRAN_CLI` to select the compiler executable used by `leanfran-sync.sh` 
 - `leanfran --lang cpp status [--dir <dir>] [--output json|text] [--require proved]`: checks sources against `leanfran.manifest.json`, generated files, and `leanfran.lock` without running Lean or Lake.
 - `leanfran --lang cpp obligations check --modules <Module> ... --obligations <file>`: checks proof modules against an obligations JSON file.
 - `leanfran --lang cpp theorems check --modules <Module> ... [--output json|text]`: checks theorems in built Lean modules.
-- `leanfran --lang cpp --version` and `leanfran --lang cpp --generator-version`: prints the release and Lean version, or the C++ generator version (`1`).
+- `leanfran --lang cpp --version` and `leanfran --lang cpp --generator-version`: prints the release and Lean version, or the C++ generator version (`2`).
 - `leanfran generate [--dir <dir>] [--output json|text]` and `leanfran config check [--dir <dir>] [--output json|text]`: generates all `[[generate]]` tables or validates `leanfran.toml`.
 
 ### Exit codes
@@ -423,6 +425,8 @@ The translator models a deterministic C++20 scalar subset in `LeanCppLib.Cpp`:
 
 - **Types**: `bool`, fixed-width integers from `<cstdint>` (`std::int8_t`, `std::int16_t`, `std::int32_t`, `std::int64_t`, `std::uint8_t`, `std::uint16_t`, `std::uint32_t`, `std::uint64_t`), `std::size_t`, `std::ptrdiff_t`, and `enum class` declarations whose written underlying type is one of those integer types.
 - **Statements and expressions**: initialized local variables, assignments, compound assignments, `++`/`--` (without unsequenced side effects on the same variable), `if`/`else`, `for`, `while`, `do while` (bounded by 100,000 loop iterations of fuel), `break`, `continue`, `return`, `static_cast`, arithmetic, bitwise, shift, comparison, logical (`&&`, `||`, `!`), ternary (`?:`), `constexpr` constants, and non-recursive calls to other translated functions in the same outermost namespace.
+- A `switch` evaluates its integer, `bool` or scoped enum operand once. Adjacent labels can share a body. Each non-final body must exit with a return, a final `break` or a loop `continue`. Implicit fallthrough and conditional breaks are rejected.
+- `std::optional<T>` for a fixed-width integer or `bool` maps to Lean `Option`. Use `std::nullopt` for absence, `opt.has_value()` for presence and `opt.value_or(x)` for an eagerly evaluated default. Guard `*opt` with a presence test or specify a `requires=` precondition. The proof must exclude an empty dereference.
 - **C++20 shift semantics (`P1236R1`)**: signed left shift computes `a * 2 ^ n` modulo `2 ^ width` (including for negative `a`), and signed right shift is arithmetic (`a >>> n`, rounding toward negative infinity). Shift counts outside `[0, width)` fail with `Cpp.Exc.invalidShift`.
 - **GCC and Clang divergence rules**:
   1. Only an include guard may enclose a model declaration or constant (`#if`/`#ifdef` around declarations is rejected).
@@ -431,7 +435,7 @@ The translator models a deterministic C++20 scalar subset in `LeanCppLib.Cpp`:
   4. Duplicate or hidden declarations and overloads across translation units that Clang does not resolve to the same function are rejected.
   5. Compile commands must target LP64 C++20 (`__cplusplus >= 202002L`) without layout-changing flags (`-fshort-enums`, `-fpack-struct`) or sanitizers that trap on defined C++20 operations (such as `-fsanitize=integer` or `-fsanitize=unsigned-integer-overflow` with `-fno-sanitize-recover` or `-fsanitize-trap`).
 
-Fallible models return `Cpp.M α` (`Except Cpp.Exc α`), where `Cpp.Exc` models `signedOverflow`, `divisionByZero`, `invalidShift`, `missingReturn`, and `fuelExhausted`. Pure models that cannot trigger any modeled failure return `α` directly.
+Fallible models return `Cpp.M α` (`Except Cpp.Exc α`), where `Cpp.Exc` models `signedOverflow`, `divisionByZero`, `invalidShift`, `missingReturn`, `emptyOptional`, and `fuelExhausted`. Pure models that cannot trigger any modeled failure return `α` directly.
 
 #### Proof files, proof gate, and states
 
@@ -492,7 +496,7 @@ LEANFRAN_RUNS=10000 LEANFRAN_SEED=7 make -f leanfran-cpp/leanfran.mk CPPFLAGS="$
 
 - **Platform**: 64-bit LP64 platforms with 8-bit bytes and IEEE 754 `float` and `double` only (32-bit targets and LLP64/Windows are not supported). macOS builds need a deployment target of 13.3 or later for floating-point `std::to_chars`.
 - **Compiler and flags**: C++20 or later with exceptions enabled and floating-point `std::to_chars` is required (`-fno-exceptions` is rejected; use `leanfran --lang c`). GCC 14.4, GCC 16.2, Clang 21.1.8, and Apple Clang on macOS 15 are tested. Compiling with `-ffast-math` is rejected at compile time (`CMakeLists.txt` builds the runtime with `-ffp-contract=off`).
-- **Reverse translation scope**: `LEANFRAN_MODEL` translates only non-template, non-overloaded free functions in named namespaces operating on `bool`, `<cstdint>` fixed-width integers, `std::size_t`, `std::ptrdiff_t`, and explicit-underlying-type `enum class` values. Floating-point types, templates, overloads, containers (`std::vector`, `std::string`), classes/structs, lambdas, exceptions (`try`/`throw`), pointers, references, `switch`, range-based `for`, `goto`, `volatile`, and recursion are not translated (and report `unextracted`).
+- **Reverse translation scope**: `LEANFRAN_MODEL` translates only non-template, non-overloaded free functions in named namespaces operating on `bool`, `<cstdint>` fixed-width integers, `std::size_t`, `std::ptrdiff_t`, scoped enums with explicit underlying types and the optional values described above. Floating-point types, templates, overloads, containers (`std::vector`, `std::string`), classes/structs, lambdas, exceptions (`try`/`throw`), pointers, references, range-based `for`, `goto`, `volatile`, and recursion are not translated (and report `unextracted`).
 - **JSON and conversion depth**: the JSON parser accepts strict UTF-8 JSON with at most 128 nesting levels, unique object keys, and number tokens of at most 4,096 characters. Value conversion rejects values nested deeper than 10,000 levels.
 - **Runtime `IO` scope**: `IO.Process.*`, async `Task.*`, `IO.asTask`, `IO.mapTask`, `IO.bindTask`, `IO.cancel`, `IO.checkCanceled`, `IO.getTaskState`, `IO.wait`, `IO.waitAny`, and `IO.Promise.*` are not in the runtime; reaching them from a generated root stops generation with exit status `254` (`externs not in the runtime: ...`). Synchronous `Task.pure` and `Task.get` are supported.
 - **Strings and Lean blocks**: `std::string` and `std::string_view` inputs passed to Lean must be valid UTF-8. Each `LEANFRAN_BLOCK` raw string literal is limited to 65,535 UTF-8 bytes.

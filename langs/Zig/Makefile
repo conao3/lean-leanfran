@@ -33,7 +33,7 @@ ifeq ($(LEANFRAN_COMPILER_BUILT),)
 endif
 
 oracle:
-	lake build LeanZigTest zig-oracle
+	stdbuf -oL lake build -v LeanZigTest zig-oracle
 
 test-generate: build oracle
 	$(MAINT)/../run-parallel.sh \

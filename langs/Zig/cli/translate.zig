@@ -143,6 +143,14 @@ const Translator = struct {
 
     fn as(self: *Translator, node: Node.Index, found: Expr, ty: Type) Error!Expr {
         if (found.diverges) return self.reject(node, "unsupported unreachable value", .{});
+        if (ty.payload()) |payload| {
+            if (found.type != ty) {
+                var value = try self.as(node, found, payload);
+                value.type = ty;
+                value.text = try self.print("(Option.some {s})", .{value.text});
+                return value;
+            }
+        }
         if (found.literal) |n| {
             if (!ty.contains(n)) return self.reject(node, "{d} is not a value of {t}", .{ n, ty });
             return .{ .text = try self.print("({d} : {s})", .{ n, ty.lean() }), .type = ty, .known = true };
@@ -156,6 +164,7 @@ const Translator = struct {
     /// An operand of an integer operation, whose type must be the one that Zig computes with.
     fn exactInteger(self: *Translator, node: Node.Index, found: Expr) Error!void {
         const ty = found.type orelse return self.reject(node, "the type of the operand is ambiguous", .{});
+        if (ty.payload() != null) return self.reject(node, "expected an integer, found optional", .{});
         if (ty == .bool) return self.reject(node, "expected an integer, found bool", .{});
         if (!found.exact) return self.reject(node, "the type of the operand is ambiguous; write @as({t}, ...) around @min or @max", .{ty});
     }
@@ -206,7 +215,7 @@ const Translator = struct {
             if (self.source.tree.builtinCallParams(&buffer, amount)) |params| {
                 if (std.mem.eql(u8, self.token(amount), "@intCast") and params.len == 1) {
                     const found = try self.expression(params[0], null);
-                    if (found.literal == null and (found.diverges or found.type.? == .bool))
+                    if (found.literal == null and (found.diverges or found.type.? == .bool or found.type.?.payload() != null))
                         return self.reject(params[0], "expected an integer", .{});
                     break :blk found;
                 }
@@ -224,11 +233,14 @@ const Translator = struct {
 
     fn comparison(self: *Translator, node: Node.Index, op: []const u8) Error!Expr {
         const lhs, const rhs = self.source.tree.nodeData(node).node_and_node;
-        const left = try self.expression(lhs, null);
-        const right = try self.expression(rhs, null);
+        const left_null = std.mem.eql(u8, self.token(lhs), "null");
+        const right_null = std.mem.eql(u8, self.token(rhs), "null");
+        const first = try self.expression(if (left_null) rhs else lhs, null);
+        const left = if (left_null) try self.expression(lhs, first.type) else first;
+        const right = if (left_null) first else try self.expression(rhs, if (right_null) first.type else null);
         const a, const b, const ty = try self.pair(node, lhs, rhs, left, right);
         const equality = std.mem.eql(u8, op, "==") or std.mem.eql(u8, op, "!=");
-        if (ty == .bool and !equality) return self.reject(node, "unsupported {s} of bool", .{op});
+        if ((ty == .bool or ty.payload() != null) and !equality) return self.reject(node, "unsupported {s} of {t}", .{ op, ty });
         return .{
             .text = if (equality)
                 try self.print("({s} {s} {s})", .{ a.text, op, b.text })
@@ -326,6 +338,7 @@ const Translator = struct {
                 const ty = result orelse return self.reject(node, "{s} needs a result type; write @as(T, {s}(...))", .{ name, name });
                 const cast = kind == .@"@intCast";
                 const found = try self.expression(params[0], null);
+                if (ty.payload() != null) return self.reject(node, "expected an integer, found optional", .{});
                 if (ty == .bool) return self.reject(node, "{s} cannot return bool", .{name});
                 if (found.literal != null and cast) return self.as(params[0], found, ty);
                 if (found.diverges) return self.reject(params[0], "unsupported unreachable operand", .{});
@@ -349,6 +362,7 @@ const Translator = struct {
                 const left = try self.expression(params[0], null);
                 const right = try self.expression(params[1], null);
                 const a, const b, const ty = try self.pair(node, params[0], params[1], left, right);
+                if (ty.payload() != null) return self.reject(node, "expected an integer, found optional", .{});
                 if (ty == .bool) return self.reject(node, "expected an integer, found bool", .{});
                 var out = try self.apply(if (kind == .@"@min") "min" else "max", a, b, ty);
                 out.exact = left.exact and right.exact and !a.known and !b.known;
@@ -407,6 +421,11 @@ const Translator = struct {
             },
             .identifier => {
                 const name = self.token(node);
+                if (std.mem.eql(u8, name, "null")) {
+                    const ty = result orelse return self.reject(node, "null needs an optional type", .{});
+                    if (ty.payload() == null) return self.reject(node, "null needs an optional type", .{});
+                    return .{ .text = try self.print("(Option.none : {s})", .{ty.lean()}), .type = ty, .known = true };
+                }
                 if (std.mem.eql(u8, name, "true") or std.mem.eql(u8, name, "false"))
                     return .{ .text = name, .type = .bool, .known = true };
                 const local = self.find(name) orelse return self.reject(node, "unsupported name {s}", .{name});
@@ -457,6 +476,28 @@ const Translator = struct {
                 const lhs, const rhs = tree.nodeData(node).node_and_node;
                 return self.shift(self.token(node), lhs, rhs, try self.expression(lhs, null));
             },
+            .unwrap_optional, .@"orelse" => |tag| {
+                const lhs = if (tag == .unwrap_optional) tree.nodeData(node).node_and_token[0] else tree.nodeData(node).node_and_node[0];
+                const value = try self.expression(lhs, null);
+                const ty = if (value.type) |t| t.payload() else null;
+                const payload = ty orelse return self.reject(lhs, "expected an optional", .{});
+                if (tag == .unwrap_optional) return .{
+                    .text = try self.print("(← LeanZigLib.unwrap {s})", .{value.text}),
+                    .type = payload,
+                    .effect = true,
+                    .known = value.known,
+                };
+                const rhs = tree.nodeData(node).node_and_node[1];
+                var fallback = try self.expression(rhs, payload);
+                if (!fallback.diverges) fallback = try self.as(rhs, fallback, payload);
+                return .{
+                    .text = try self.print("(← LeanZigLib.orElse {s} (fun _ => {s}))", .{ value.text, try self.branch(fallback) }),
+                    .type = payload,
+                    .effect = true,
+                    .known = value.known or fallback.known,
+                };
+            },
+            .@"switch", .switch_comma => return self.switchExpression(node, result),
             .if_simple, .@"if" => return self.conditional(node, result),
             .builtin_call_two, .builtin_call_two_comma, .builtin_call, .builtin_call_comma => return self.builtin(node, result),
             .call_one, .call_one_comma, .call, .call_comma => return self.call(node),
@@ -580,20 +621,23 @@ const Translator = struct {
         return if (yes == .ends and no == .ends) .ends else .continues;
     }
 
-    fn switchStatement(self: *Translator, indent: usize, node: Node.Index, loop: ?*Loop) Error!Flow {
+    const Arm = struct { predicate: []const u8, target: Node.Index };
+    const Switch = struct { value: Expr, name: []const u8, arms: []const Arm, other: Node.Index };
+
+    fn switchCases(self: *Translator, node: Node.Index) Error!Switch {
         const tree = &self.source.tree;
         const full = tree.fullSwitch(node).?;
         if (full.label_token != null) return self.reject(node, "unsupported label", .{});
         const operand = full.ast.condition;
         const found = try self.expression(operand, null);
         if (found.diverges) return self.reject(operand, "unsupported unreachable operand", .{});
-        try self.exactInteger(operand, found);
+        if (found.type != .bool) try self.exactInteger(operand, found);
         const ty = found.type.?;
+        var seen_true = false;
+        var seen_false = false;
         const name = try self.fresh("switch");
-        try self.line(indent, "let {s} : {s} := {s}", .{ name, ty.lean(), found.text });
+        var arms: std.ArrayList(Arm) = .empty;
         var other: ?Node.Index = null;
-        var flow: Flow = .ends;
-        var first = true;
         for (full.ast.cases) |item| {
             const case = tree.fullSwitchCase(item).?;
             if (case.inline_token != null) return self.reject(item, "unsupported inline case", .{});
@@ -605,18 +649,62 @@ const Translator = struct {
             }
             var tests: std.ArrayList([]const u8) = .empty;
             for (case.ast.values) |value| {
-                if (tree.nodeTag(value) == .switch_range) {
+                if (ty == .bool) {
+                    const text = self.token(value);
+                    const positive = std.mem.eql(u8, text, "true");
+                    if (!positive and !std.mem.eql(u8, text, "false")) return self.reject(value, "expected a boolean literal", .{});
+                    const seen = if (positive) &seen_true else &seen_false;
+                    if (seen.*) return self.reject(value, "duplicate boolean case", .{});
+                    seen.* = true;
+                    try tests.append(self.gpa, try self.print("({s} == {s})", .{ name, text }));
+                } else if (tree.nodeTag(value) == .switch_range) {
                     const low, const high = tree.nodeData(value).node_and_node;
                     const from = try self.caseValue(low, ty);
                     const to = try self.caseValue(high, ty);
                     try tests.append(self.gpa, try self.print("(Decidable.decide ({s} ≤ {s}) && Decidable.decide ({s} ≤ {s}))", .{ from, name, name, to }));
                 } else try tests.append(self.gpa, try self.print("({s} == {s})", .{ name, try self.caseValue(value, ty) }));
             }
-            try self.line(indent, "{s}if {s} then", .{ if (first) "" else "else ", try std.mem.join(self.gpa, " || ", tests.items) });
-            first = false;
-            if (try self.body(indent + 2, case.ast.target_expr, loop) == .continues) flow = .continues;
+            try arms.append(self.gpa, .{ .predicate = try std.mem.join(self.gpa, " || ", tests.items), .target = case.ast.target_expr });
         }
-        const target = other orelse return self.reject(node, "switch needs an else", .{});
+        if (seen_true and seen_false) {
+            if (other != null) return self.reject(node, "unreachable else of switch", .{});
+            other = arms.pop().?.target;
+        }
+        return .{
+            .value = found,
+            .name = name,
+            .arms = arms.items,
+            .other = other orelse return self.reject(node, "switch needs an else", .{}),
+        };
+    }
+
+    fn switchExpression(self: *Translator, node: Node.Index, result: ?Type) Error!Expr {
+        const cases = try self.switchCases(node);
+        var fallback = try self.expression(cases.other, result);
+        const ty = result orelse fallback.type orelse return self.reject(node, "switch needs a result type", .{});
+        if (!fallback.diverges) fallback = try self.as(cases.other, fallback, ty);
+        var code: std.ArrayList(u8) = .empty;
+        try code.print(self.gpa, "(← do let {s} := {s}; ", .{ cases.name, cases.value.text });
+        for (cases.arms) |arm| {
+            var value = try self.expression(arm.target, ty);
+            if (!value.diverges) value = try self.as(arm.target, value, ty);
+            try code.print(self.gpa, "if {s} then {s} else ", .{ arm.predicate, try self.branch(value) });
+        }
+        try code.print(self.gpa, "{s})", .{try self.branch(fallback)});
+        return .{ .text = code.items, .type = ty, .effect = true, .known = true };
+    }
+
+    fn switchStatement(self: *Translator, indent: usize, node: Node.Index, loop: ?*Loop) Error!Flow {
+        const cases = try self.switchCases(node);
+        try self.line(indent, "let {s} : {s} := {s}", .{ cases.name, cases.value.type.?.lean(), cases.value.text });
+        var flow: Flow = .ends;
+        var first = true;
+        for (cases.arms) |arm| {
+            try self.line(indent, "{s}if {s} then", .{ if (first) "" else "else ", arm.predicate });
+            first = false;
+            if (try self.body(indent + 2, arm.target, loop) == .continues) flow = .continues;
+        }
+        const target = cases.other;
         if (first) return self.block(indent, target, loop);
         try self.line(indent, "else", .{});
         if (try self.body(indent + 2, target, loop) == .continues) flow = .continues;

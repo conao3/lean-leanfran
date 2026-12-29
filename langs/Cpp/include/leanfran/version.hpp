@@ -33,7 +33,7 @@ static_assert(::std::numeric_limits<double>::is_iec559 && sizeof(double) == 8,
               "leanfran-cpp requires IEEE 754 binary64 double");
 
 #define LEANFRAN_CPP_VERSION "0.32.0"
-#define LEANFRAN_CPP_GENERATOR_VERSION 1
+#define LEANFRAN_CPP_GENERATOR_VERSION 2
 #define LEANFRAN_CPP_ABI_VERSION 1
 
 namespace leanfran {

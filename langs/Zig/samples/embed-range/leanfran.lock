@@ -4,8 +4,8 @@
   "languages": {
     "zig": {
       "inputs": {
-        "compiler": "1/4.37.1",
-        "library": "e6ff7c2ca4378e43126131a1cbbfef1f6eb78852d69cc5920b01792efc236a7b",
+        "compiler": "2/4.37.1",
+        "library": "da4c8afd5002fa63178da096c5cd78ba880383d6b026cca11035ee6c43e38789",
         "host": "a7463fe2d60117821a6b2cebe06529d792dbb302bf6eb3344a5f928a4a1ae6ef",
         "proofs": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
       },
@@ -13,7 +13,7 @@
         {
           "name": "src/range_check",
           "source": "src/main.zig",
-          "hash": "1641d1282650f78215fbfd14fd99935fc1bf7ecba9db57de7ace41d2c6462a86"
+          "hash": "11db1ec23b6ddcfb58fdc89ccace554dd75d430b2af1160b761d38bab77e2118"
         }
       ],
       "theorems": [],

@@ -32,7 +32,6 @@ src/syntax.cpp:77:12: error: unextracted app::limits: call to 'max', which is no
 src/syntax.cpp:82:9: error: unextracted app::throws: throw expression
 src/syntax.cpp:86:5: error: unextracted app::catches: try statement
 src/syntax.cpp:94:9: error: unextracted app::jumps: goto statement
-src/syntax.cpp:100:5: error: unextracted app::switches: switch statement
 src/syntax.cpp:106:5: error: unextracted app::ranges: range-based for statement
 src/syntax.cpp:111:18: error: unextracted app::uninitialized: local variable 'b' without an initializer
 src/syntax.cpp:116:22: error: unextracted app::self_initialized: 'b' in its own initializer
@@ -60,6 +59,10 @@ src/syntax.cpp:184:46: error: unextracted app::plain_enum: unsupported type 'Pla
 src/syntax.cpp:185:50: error: unextracted app::unspecified_enum: unsupported type 'Unspecified' of parameter 'a'; use bool, an integer type of <cstdint>, std::size_t, std::ptrdiff_t or an enum class with one of them as its written underlying type
 src/syntax.cpp:188:29: error: unextracted app::Int32: the name 'Int32' hides a Lean type of the translation
 src/syntax.cpp:202:12: error: unextracted noise::calls_other_namespace: call to 'supported', which is not a function of namespace noise in the project
+src/syntax.cpp:211:5: error: unextracted noise::fallthrough: implicit switch fallthrough
+src/syntax.cpp:228:12: error: unextracted noise::unguarded: optional dereference needs a presence guard or precondition
+translated app::switches
 translated app::takes_two
 translated app::default_argument
 translated app::supported
+translated noise::boolean_switch

@@ -214,6 +214,8 @@ const total = try leanfran.callOnStack(64 << 20, deep.sum, .{ cx, items });
 
 `callOnStack` keeps 128 KiB of that stack in reserve, and returns `error.StackOverflow` for a size that is not larger. `leanfran.free` recurses on the pointers of a public Zig value, except on the last one, so free a deeply nested value on a stack as large as that of the call that made it.
 
+Public types and functions include each line of their Lean docstring as a `///` comment.
+
 The first lines of a generated file name the generator and the module, turn off `zig fmt` with `// zig fmt: off`, and hold the key of the block in `// leanfran:key`. `raw` has the functions of the Lean IR for the runtime and the tests, and is no stable API. Do not edit these files.
 
 ## Commands
@@ -313,7 +315,8 @@ A function needs `refines` or `ensures`. The translator reads the source with `s
 - `&`, `|`, `^`, `~`, and `<<` and `>>` by a literal or an `@intCast`;
 - comparisons, `and`, `or`, `!`, `@as`, `@intCast` and `@truncate`;
 - `const` and `var`, assignments, `if`, `return`, `@panic` and `unreachable`;
-- `switch` on an integer as a statement, with literals and ranges as cases and an `else`;
+- `switch` on an integer as an expression or statement, with integer literals, grouped cases, inclusive ranges and a required `else`. A boolean switch can cover both `true` and `false` without an `else`. Only the selected arm runs.
+- `?T` for the scalar types above maps to Lean `Option`. A payload becomes `some` and `null` becomes `none`. In `x orelse y` only a null value evaluates `y`. Unwrapping a null value with `.?` traps.
 - `while` with a step, `break` and `continue`, without labels. A loop that runs 2^64 times counts as a trap;
 - calls of functions of the same file that are not recursive.
 
@@ -382,6 +385,6 @@ The module needs the safety checks of Zig, so it does not compile with `-Doptimi
 - `Task`, `IO.getEnv`, processes and sockets have no runtime functions. Generation stops with the names of the externs that are not in `langs/Zig/LeanZig/RuntimeExterns.lean`, and exit code 254.
 - A handle that is open in the mode `append` moves to the end of the file before each write. It does not use `O_APPEND`, so the writes of several processes can overlap.
 - A definition with a function argument, a type parameter or a proposition that cannot be decided has no public function. The summary lists it as skipped with the reason.
-- The verified subset has no floats, slices, pointers, structs, optionals, errors, `for` or `comptime` parameters. A proof covers the operations of the translation, with the safety checks of Debug and ReleaseSafe. An overflow in ReleaseFast is undefined behavior, which a proof of the obligation rules out for the inputs that `requires` accepts.
+- The verified subset has no floats, slices, pointers, structs, nested optionals, errors, `for` or `comptime` parameters. A proof covers the operations of the translation, with the safety checks of Debug and ReleaseSafe. An overflow in ReleaseFast is undefined behavior, which a proof of the obligation rules out for the inputs that `requires` accepts.
 - `leanfran_testing` does not compile in ReleaseFast and ReleaseSmall.
 - A proof relies on the translator, the emitter, the runtime and the Zig compiler.

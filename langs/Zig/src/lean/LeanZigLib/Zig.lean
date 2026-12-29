@@ -25,6 +25,14 @@ def Ensures (computation : M α) (p : α → Bool) : Prop :=
 
 def panic (msg : String) : M α := .error (.panic msg)
 
+def orElse (value : Option α) (fallback : Unit → M α) : M α :=
+  match value with
+  | some x => .ok x
+  | none => fallback ()
+
+def unwrap (value : Option α) : M α :=
+  orElse value (fun _ => panic "attempt to use null value")
+
 def unreachableTrap : M α := .error (.panic "unreachable")
 
 /-- Runs `step` until it is `done`, at most `fuel` times. -/

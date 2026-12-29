@@ -15,6 +15,9 @@ test:
 	done
 	cd "$(OUT)/sum-to" && "$(LEANFRAN_CLI)" generate && zig build run
 	cd "$(OUT)/pricing" && "$(LEANFRAN_CLI)" generate && zig build run
+	grep -Fxq '/// An order line with a positive quantity.' $(OUT)/pricing/src/generated/*.zig
+	grep -Fxq '/// Sum the line totals in cents.' $(OUT)/pricing/src/generated/*.zig
+	grep -Fxq '/// An empty order costs zero.' $(OUT)/pricing/src/generated/*.zig
 	cd "$(OUT)/embed-range" && zig build run
 	cd "$(OUT)/verified-clamp" && zig build run
 

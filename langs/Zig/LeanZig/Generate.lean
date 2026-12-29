@@ -7,7 +7,7 @@ open Lean.IR (declMapExt)
 
 namespace LeanZig
 
-def generatorVersion : String := "1"
+def generatorVersion : String := "2"
 
 /-- The embedded block that a module is made from. -/
 structure Block where
@@ -92,9 +92,17 @@ def generate (groups : IO.Ref (Std.HashMap String SharedTypes)) (job : Job Optio
   let options : Emit.Options := {
     bridge := typedBridge signatures (job.data.block?.bind (·.outputRel?))
     ns, generator := generatorVersion, internal := module.state.deciders.map (·.invariant.decider) }
+  let mut docs : Std.HashMap Name String := {}
+  for n in (module.state.types.map fun t => t.lean) ++ (module.functions.map fun f => f.source) do
+    if let some doc ← Lean.findDocString? (← getEnv) n then
+      let lines := doc.trimAscii.toString.splitOn "\n"
+      let comment := String.join <| lines.map fun line =>
+        let line := (line.replace "\r" "").trimAsciiEnd.toString
+        "/// " ++ line ++ "\n"
+      docs := docs.insert n comment
   let code := do
     let ir ← Emit.generate env roots options
-    return (ir, ← publicCode module ir)
+    return (ir, ← publicCode module ir docs)
   let (ir, api, specs) ← match code with
     | .ok code => pure code
     | .error message => return .failure job.module Cli.Exit.content message

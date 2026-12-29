@@ -39,6 +39,7 @@ private def oracle (functions : Array Function) : String := Id.run do
     "def result [Value α] : Cpp.M α → String\n  | .ok a => toString (Value.write a)\n" ++
     "  | .error .signedOverflow => \"!signedOverflow\"\n  | .error .divisionByZero => \"!divisionByZero\"\n" ++
     "  | .error .invalidShift => \"!invalidShift\"\n  | .error .missingReturn => \"!missingReturn\"\n" ++
+    "  | .error .emptyOptional => \"!emptyOptional\"\n" ++
     "  | .error .fuelExhausted => \"!fuelExhausted\"\n\n" ++
     "def evaluate (name : String) (a : Array Int) : String :=\n  match name with\n"
   for f in functions do

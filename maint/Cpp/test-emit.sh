@@ -8,13 +8,13 @@ cd "$cpp_backend"
 out=test-out/emit
 mkdir -p "$out"
 
-lake build LeanCppTest.Core.Main LeanCppTest.Core.Replacement LeanCppTest.Core.Emit
+stdbuf -oL lake build -v LeanCppTest.Core.Main LeanCppTest.Core.Replacement LeanCppTest.Core.Emit
 core_main "$out/main.gen.cpp"
 lake env lean --run LeanCppTest/Core/Emit.lean LeanCppTest.Core.Replacement "$out/replaced.gen.cpp" \
   caller=LeanCppTest.Core.Replaced.caller direct=LeanCppTest.Core.Replaced.direct
 
 # A module that needs a function outside the runtime has no output, unless its roots do not reach the function.
-lake --dir ../.. build leanfran
+stdbuf -oL lake --dir ../.. build -v leanfran
 unsupported=$out/unsupported
 rm -rf "$unsupported"
 mkdir -p "$unsupported"

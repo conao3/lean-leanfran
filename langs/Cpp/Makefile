@@ -31,7 +31,7 @@ build: test-out/cmake-build/libleanfran_cpp.a
 ifeq ($(LEANFRAN_COMPILER_BUILT),)
 	lake --dir ../.. build leanfran
 endif
-	lake build LeanCppLib
+	stdbuf -oL lake build -v LeanCppLib
 
 test-out/cmake-build/runtime.inputs: FORCE
 	$(call write-inputs,command -v cmake; $${CXX:-c++} --version; cmake --version; printf '%s\n' $(CMAKE_SOURCES))
