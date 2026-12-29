@@ -32,7 +32,7 @@
 (def generator-version
   "The `leanfran --lang clojure --generator-version` that the library works
   with."
-  "4")
+  "5")
 
 
 (def lean-version
@@ -51,6 +51,13 @@
   `(clojure f ...)`."
   [ns-name block]
   (str (registry/lean-namespace "LeanCljModel" ns-name) ".b_" (munge (str block))))
+
+
+(defn model-types
+  "Leading type declarations available before the models of this block."
+  [body]
+  (when (some registry/clojure-command? body)
+    (seq (take-while #(and (seq? %) (#{'structure 'inductive} (first %))) body))))
 
 
 (defn check-module

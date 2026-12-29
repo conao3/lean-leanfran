@@ -68,9 +68,9 @@
   one without a Clojure value form here."
   [d]
   (if (keyword? d)
-    ({:nat 'Nat :int 'Int :bool 'Bool :string 'String :char 'Char :float 'Float
+    ({:nat 'Nat :bytes 'ByteArray :int 'Int :bool 'Bool :string 'String :char 'Char :float 'Float
       :u8 'UInt8 :u16 'UInt16 :u32 'UInt32 :u64 'UInt64
-      :i8 'Int8 :i16 'Int16 :i32 'Int32 :i64 'Int64 :unit 'Unit :raw '_} d)
+      :i8 'Int8 :i16 'Int16 :i32 'Int32 :i64 'Int64 :unit 'Unit} d)
     (let [[k a b] d]
       (case k
         :list (when-let [ta (desc-type a)] (list 'List ta))
@@ -243,7 +243,7 @@
 
 
 (def ^:private builtin-types
-  '#{Nat Int Bool String Char Float Unit UInt8 UInt16 UInt32 UInt64 USize Int8 Int16 Int32 Int64 ISize _})
+  '#{Nat Int Bool String Char Float ByteArray Unit UInt8 UInt16 UInt32 UInt64 USize Int8 Int16 Int32 Int64 ISize _})
 
 
 (defn- field-types
@@ -399,6 +399,7 @@
         String gen-string
         Char gen-char
         Float gen-float
+        ByteArray (gen/fmap #(runtime/to-clj :bytes %) (gen/vector (gen/choose 0 255)))
         Unit (gen/return nil)
         (UInt8 UInt16 UInt32 UInt64 USize) (gen-uint (uint-max t))
         (Int8 Int16 Int32 Int64 ISize) (gen-sint (sint-bounds t))
@@ -543,7 +544,7 @@
 
 
 
-      Unit nil
+      (ByteArray Unit) nil
       (let [{:keys [kind fields ctors tag-key] :or {tag-key :tag}} (lookup t)]
         (case kind
           :struct (smaller-fields fields x)
@@ -574,6 +575,11 @@
     :else nil))
 
 
+(defn- native-bytes?
+  [x]
+  #?(:clj (bytes? x) :cljs (instance? js/Uint8Array x)))
+
+
 (defn valid?
   "Whether `x` is a Clojure value of the Lean type `t`, telling lists from
   vectors as the generated code does."
@@ -588,6 +594,8 @@
       Char (and #?(:clj (char? x) :cljs (and (string? x) (= 1 (.-length (js/Array.from x)))))
                 (dsl/unicode? x))
       Float (double? x)
+      ByteArray (or (native-bytes? x)
+                    (and (vector? x) (every? #(valid? 'UInt8 %) x)))
       Unit (nil? x)
       (UInt8 UInt16 UInt32 UInt64 USize) (and (integer-value? x) (<= 0 x (uint-max t)))
       (Int8 Int16 Int32 Int64 ISize) (let [[lo hi] (sint-bounds t)] (and (integer-value? x) (<= lo x hi)))
@@ -631,6 +639,7 @@
   `##NaN` is itself and `0.0` is not `-0.0`."
   [a b]
   (cond
+    (and (or (native-bytes? a) (native-bytes? b)) (valid? 'ByteArray a) (valid? 'ByteArray b)) (= (runtime/from-clj :bytes a) (runtime/from-clj :bytes b))
     (and (double? a) (double? b)) #?(:clj (.equals ^Double a b) :cljs (js/Object.is a b))
     (and (sequential? a) (sequential? b)) (and (= (count a) (count b)) (every? true? (map same? a b)))
     (and (map? a) (map? b)) (or (and (= a b) (not-any? double? (tree-seq coll? seq a)))
@@ -681,6 +690,8 @@
       Char #?(:clj [:and 'char? [:fn dsl/unicode?]]
               :cljs [:and :string [:fn #(valid? 'Char %)]])
       Float :double
+      ByteArray [:fn {:json-schema {:type "array" :items {:type "integer" :minimum 0 :maximum 255}}}
+                 #(valid? 'ByteArray %)]
       Unit :nil
       (UInt8 UInt16 UInt32 UInt64 USize) [:and integer-schema [:>= 0] [:<= (uint-max t)]]
       (Int8 Int16 Int32 Int64 ISize) (let [[lo hi] (sint-bounds t)] [:and integer-schema [:>= lo] [:<= hi]])
@@ -709,6 +720,50 @@
         (unsupported t)))
 
     :else (unsupported t)))
+
+
+(defn clantic-schema
+  "Clantic data schema for a Lean DSL type or generated descriptor.
+  Runtime predicates remain checks of the generated function."
+  [t]
+  (letfn [(schema
+            [t seen]
+            (cond
+              (or (keyword? t) (vector? t)) (schema (or (desc-type t) (unsupported t)) seen)
+              (symbol? t)
+              (case t
+                Nat [:and :int [:>= 0]]
+                Int :int
+                Bool :boolean
+                (String Char) :string
+                Float :double
+                Unit :nil
+                ByteArray [:vector (schema 'UInt8 seen)]
+                (UInt8 UInt16 UInt32 UInt64 USize) [:and :int [:>= 0] [:<= (uint-max t)]]
+                (Int8 Int16 Int32 Int64 ISize) (let [[lo hi] (sint-bounds t)] [:and :int [:>= lo] [:<= hi]])
+                (let [[nm {:keys [kind fields ctors tag-key] :or {tag-key :tag}}] (lookup-with-name t)
+                      entries (fn [fs] (map (fn [[k ft]] [(field-key k) (schema ft (conj seen nm))]) fs))]
+                  (when (contains? seen nm) (unsupported t))
+                  (case kind
+                    :struct (into [:map] (entries fields))
+                    :enum (into [:enum] (map field-key ctors))
+                    :sum (into [:or] (for [{:keys [name fields]} ctors]
+                                       (into [:map [tag-key [:enum (tagged name)]]] (entries fields)))))))
+              (seq? t)
+              (let [[h a b] t
+                    sub #(schema % seen)]
+                (case (head-of h)
+                  (List Array) [:vector (sub a)]
+                  Option [:nullable (sub a)]
+                  Prod [:tuple (sub a) (sub b)]
+                  Map [:map-of (sub a) (sub b)]
+                  Set [:set (sub a)]
+                  Fin [:and :int [:>= 0] [:< (or (fin-bound t) (unsupported t))]]
+                  Field1 [:map [a (sub b)]]
+                  RuntimeSubtype (sub a)
+                  (unsupported t)))
+              :else (unsupported t)))]
+    (schema t #{})))
 
 
 (defn malli-schema
@@ -773,6 +828,7 @@
       String :string
       Char :char
       Float :double
+      ByteArray :any
       Unit :nil
       (UInt8 UInt16 UInt32 UInt64 USize) :nat-int
       (Int8 Int16 Int32 Int64 ISize) :int

@@ -3,7 +3,7 @@
   "version": 1,
   "languages": {
     "clojure": {
-      "compiler": "4/4.37.1",
+      "compiler": "5/4.37.1",
       "require": [],
       "inputs": "eb346dac324f90ecbd19eaccfde66f59edc8a5b1fe56382915074e6a9c267a48",
       "blocks": [

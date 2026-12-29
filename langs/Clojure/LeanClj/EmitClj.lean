@@ -97,6 +97,7 @@ def quoteString (s : String) : String := Id.run do
 /-! ## Emission context -/
 
 structure Ctx where
+  portable : Bool := false
   env : Environment
   /-- Collected declarations by name. -/
   decls : Std.HashMap Name Decl
@@ -166,7 +167,7 @@ def emitFap (c : Name) (ys : Array Arg) : EmitM Sx := do
 
 /-- IR lowers signed words to unsigned bit patterns and constructs Int from Nat.
     Keep even small object literals in the same numeric domain as their operands. -/
-def emitLit (ty : IRType) : LitVal → Sx
+def emitLit (portable : Bool) (ty : IRType) : LitVal → Sx
   | .str s => .atom (quoteString s)
   | .num v =>
     match ty with
@@ -174,7 +175,7 @@ def emitLit (ty : IRType) : LitVal → Sx
       rtCall "u64-lit" [.atom (quoteString (toString v))]
     | .float | .float32 => .atom s!"{v}.0"
     | .uint8 | .uint16 | .uint32 => .atom (toString v)
-    | _ => rtCall "nat-lit" [.atom (quoteString (toString v))]
+    | _ => if !portable && v <= 9223372036854775807 then .atom (toString v) else rtCall "nat-lit" [.atom (quoteString (toString v))]
 
 def ctorSx (i : CtorInfo) (ys : Array Arg) : Sx :=
   if i.size == 0 && i.usize == 0 && i.ssize == 0 then .atom (toString i.cidx)
@@ -207,7 +208,7 @@ def emitExpr (ty : IRType) : IR.Expr → EmitM Sx
   | .ap x ys => return rtCall "apply" (.atom (varName x) :: ys.toList.map argSx)
   | .box _ x => return .atom (varName x)
   | .unbox x => return .atom (varName x)
-  | .lit v => return emitLit ty v
+  | .lit v => return emitLit (← read).portable ty v
   | .isShared _ => return .atom "1"
 
 /-! ## Tail calls -/
@@ -285,6 +286,10 @@ def seqDo (stmt : Sx) (body : Sx) : Sx :=
   | .list (.atom "do" :: rest) => .list (.atom "do" :: stmt :: rest)
   | _ => .list [.atom "do", stmt, body]
 
+private def packedParams (args : List Sx) : Sx :=
+  if args.length <= 20 then .vec args
+  else .vec (args.take 19 ++ [.atom "&", .vec (args.drop 19 ++ [.atom ":as", .atom "more__"])])
+
 mutual
 
 partial def emitTailCall (c : Name) (ys : Array Arg) : EmitM Sx := do
@@ -321,7 +326,7 @@ partial def emitBody (b : FnBody) : EmitM Sx := do
     else
       let vSx ← emitBody v
       let kSx ← emitBody k
-      let f := Sx.list [.atom (jpName j), .vec (xs.toList.map fun p => .atom (varName p.x)), vSx]
+      let f := Sx.list [.atom (jpName j), packedParams (xs.toList.map fun p => .atom (varName p.x)), vSx]
       return .list [.atom "letfn", .vec [f], kSx]
   | .set x i y k =>
     return seqDo (rtCall "set-obj!" [.atom (varName x), .atom (toString i), argSx y]) (← emitBody k)
@@ -362,12 +367,11 @@ end
 
 /-! ## Declarations -/
 
-def paramVec (ps : Array Param) : Sx := .vec (ps.toList.map fun p => .atom (varName p.x))
+def paramVec (ps : Array Param) : Sx := packedParams (ps.toList.map fun p => .atom (varName p.x))
 
-def emitDecl (env : Environment) (decls : Std.HashMap Name Decl) (tcSet : Std.HashSet Name) (d : Decl) :
+def emitDecl (portable : Bool) (env : Environment) (decls : Std.HashMap Name Decl) (tcSet : Std.HashSet Name) (d : Decl) :
     Except String (List Sx) := do
   let .fdecl f ps _ body _ := d | return []
-  if ps.size > 20 then throw s!"functions with more than 20 parameters are not supported: {f}"
   let info := analyzeBody body f skipRc (locals := false)
   let loopMode := info.selfTail
   let jps := info.joins
@@ -375,7 +379,7 @@ def emitDecl (env : Environment) (decls : Std.HashMap Name Decl) (tcSet : Std.Ha
   let inlBodies := jps.fold (fun m i (_, v, n) => if n == 1 then m.insert i v else m) {}
   let restartMode := loopMode &&
     jps.toList.any fun (i, (_, v, _)) => !inlineSet.contains i && hasRecur f inlBodies v
-  let ctx : Ctx := { env, decls, tcSet, self := f, selfParams := ps, loopMode, restartMode, inlineSet }
+  let ctx : Ctx := { portable, env, decls, tcSet, self := f, selfParams := ps, loopMode, restartMode, inlineSet }
   let b ← (emitBody body).run ctx
   let loopVec := Sx.vec (ps.toList.flatMap fun p => [.atom (varName p.x), .atom (varName p.x)])
   let b := if restartMode then
@@ -459,6 +463,9 @@ def validTagKey (s : String) : Bool :=
   | [] => false
 
 structure MarshalState where
+  bindings : Array (Name × String) := #[]
+  imports : Array String := #[]
+  externalTypes : Std.HashSet String := {}
   /-- Registered named types (structures, enums, sums) in registration order. -/
   types : Array (String × Sx) := #[]
   seen : Std.HashSet String := {}
@@ -519,8 +526,9 @@ partial def descOf (t : Lean.Expr) : MarshalM Desc := do
   let t := t.consumeMData
   let fn := t.getAppFn
   let args := t.getAppArgs
-  let .const c _ := fn | return .kw "raw"
+  let .const c _ := fn | throwError "unsupported Clojure public type: {t}"
   match c, args with
+  | ``ByteArray, #[] => return .kw "bytes"
   | ``Nat, #[] => return .kw "nat"
   | ``Int, #[] => return .kw "int"
   | ``Bool, #[] => return .kw "bool"
@@ -542,7 +550,7 @@ partial def descOf (t : Lean.Expr) : MarshalM Desc := do
   | ``Option, #[a] =>
     let inner ← descOf a
     match inner with
-    | .option _ => return .kw "raw"
+    | .option _ | .kw "unit" => throwError "unsupported Clojure public type: {t}"
     | _ => return .option inner
   | ``Prod, #[a, b] => return .prod (← descOf a) (← descOf b)
   | ``Subtype, #[a, p] =>
@@ -572,19 +580,23 @@ partial def descOf (t : Lean.Expr) : MarshalM Desc := do
             return ← descOf u
           finally
             modify fun s => { s with active := s.active.erase c }
-    let some (.inductInfo ind) := env.find? c | return .kw "raw"
-    if ind.numIndices != 0 then return .kw "raw"
+    let some (.inductInfo ind) := env.find? c | throwError "unsupported Clojure public type: {t}"
+    if ind.numIndices != 0 then throwError "unsupported Clojure public type: {t}"
     let key := toString (← ppExpr t)
+    if let some (_, ns) := (← get).bindings.find? (fun (n, _) => n.isPrefixOf c) then
+      modify fun s => { s with
+        imports := if s.imports.contains ns then s.imports else s.imports.push ns
+        externalTypes := s.externalTypes.insert key }
     if (← get).seen.contains key then return .ref key
-    if ind.isRec && (← get).active.contains c then return .kw "raw"
+    if ind.isRec && (← get).active.contains c then throwError "unsupported Clojure public type: {t}"
     let tagKey := (← get).tagKey
-    unless ← distinctKeys tagKey ind do return .kw "raw"
+    unless ← distinctKeys tagKey ind do throwError "unsupported Clojure public type: {t}"
     modify fun s => { s with seen := s.seen.insert key, active := if ind.isRec then s.active.insert c else s.active }
     try
       -- enumerations: every constructor is nullary
       let mut allNullary := true
       for ctor in ind.ctors do
-        let some (.ctorInfo ci) := env.find? ctor | return .kw "raw"
+        let some (.ctorInfo ci) := env.find? ctor | throwError "unsupported Clojure public type: {t}"
         if ci.numFields != 0 then allNullary := false
       if allNullary then
         let names := ind.ctors.map fun n => Sx.atom s!":{kebab n.getString!}"
@@ -593,7 +605,7 @@ partial def descOf (t : Lean.Expr) : MarshalM Desc := do
       if !isStructure env c then
         let mut ctors : Array Sx := #[]
         for ctor in ind.ctors do
-          let some (.ctorInfo ci) := env.find? ctor | return .kw "raw"
+          let some (.ctorInfo ci) := env.find? ctor | throwError "unsupported Clojure public type: {t}"
           let layout ← Leanfran.Marshal.ctorLayout ctor
           let ctorTy ← instantiateForall ci.type args[:ci.numParams]
           let (names, descs, invs) ← forallTelescopeReducing ctorTy fun fs _ => do
@@ -606,7 +618,7 @@ partial def descOf (t : Lean.Expr) : MarshalM Desc := do
               ns := ns.push (← f.fvarId!.getUserName)
               let fty ← f.fvarId!.getType
               if layout.fieldInfo[i]! matches .erased | .void then
-                ds := ds.push (.kw "raw")
+                ds := ds.push (.kw "unit")
               else
                 ds := ds.push (← descOf fty)
                 dataFields := dataFields.push (dataIdx, f)
@@ -646,8 +658,8 @@ partial def descOf (t : Lean.Expr) : MarshalM Desc := do
           [.atom ":ctors", .vec ctors.toList]
         modify fun s => { s with types := s.types.push (key, .map sumMap) }
         return .ref key
-      let [ctor] := ind.ctors | return .kw "raw"
-      let some (.ctorInfo ci) := env.find? ctor | return .kw "raw"
+      let [ctor] := ind.ctors | throwError "unsupported Clojure public type: {t}"
+      let some (.ctorInfo ci) := env.find? ctor | throwError "unsupported Clojure public type: {t}"
       let layout ← Leanfran.Marshal.ctorLayout ctor
       let fieldNames := getStructureFields env c
       let ctorTy ← instantiateForall ci.type args[:ci.numParams]
@@ -659,7 +671,7 @@ partial def descOf (t : Lean.Expr) : MarshalM Desc := do
           let f := fs[i]
           let fty ← f.fvarId!.getType
           if layout.fieldInfo[i]! matches .erased | .void then
-            ds := ds.push (.kw "raw")
+            ds := ds.push (.kw "unit")
           else
             ds := ds.push (← descOf fty)
             dataFields := dataFields.push (dataIdx, f)
@@ -719,31 +731,39 @@ def publicSig (name : Name) (ps : Array Param) : MarshalM PublicSig := do
     let xs := sig.binders
     let body := sig.reduced
     let est? := body.getAppFn.constName? == some `EST.Out
+    let base := body.getAppFn.constName? == some `ST.Out &&
+      body.getAppArgs[0]!.constName? == some ``IO.RealWorld
     let io? := est? && body.getAppArgs[0]!.constName? != some ``Empty
     let mut params := #[]
     for h : i in [0:xs.size] do
       let x := xs[i]
-      if !isRelevant ps[i]! || (est? && i + 1 == xs.size) then params := params.push none
+      if !isRelevant ps[i]! || ((est? || base) && i + 1 == xs.size) then params := params.push none
       else
         let ldecl ← x.fvarId!.getDecl
         if ldecl.binderInfo.isInstImplicit then
           throwError "{name}: instance arguments are not supported in public functions"
         params := params.push (some (← descOf ldecl.type))
+    if base then return { params, result := ← descOf body.getAppArgs[1]! }
     if est? then
       let d ← descOf body.getAppArgs[2]!
       return { params, result := if io? then .io d else d }
     return { params, result := ← descOf body }
 
 /-- A function on Clojure values that runs the internal function of `target`. -/
-def emitPublic (head : Sx) (decls : Std.HashMap Name Decl) (target : Name) (sig : PublicSig) (kind : String := "defn") : Sx :=
+def emitPublic (head : Sx) (decls : Std.HashMap Name Decl) (target : Name) (sig : PublicSig) (kind : String := "defn")
+    (doc? : Option String := none) (direct : Bool := false) : Sx :=
   let argNames := (sig.params.toList.zipIdx).filterMap fun (d, i) => d.map fun _ => Sx.atom s!"a{i}"
   let callArgs := (sig.params.toList.zipIdx).map fun (d, i) =>
     match d with
-    | some desc => rtCall "from-clj" [desc.toSx, .atom s!"a{i}"]
+    | some desc => rtCall (if direct then "direct-in" else "from-clj") [desc.toSx, .atom s!"a{i}"]
     | none => .atom "nil"
   let inner := if decls[target]?.any isConst then call (.atom "force") [.atom (internalName target)]
     else .list (.atom (internalName target) :: callArgs)
-  .list [.atom s!"clojure.core/{kind}", head, .vec argNames, rtCall "to-clj" [sig.result.toSx, inner]]
+  let doc := doc?.toList.map fun s => Sx.atom (quoteString s)
+  let check := if argNames.length <= 20 then [] else
+    [rtCall "check-arity!" [.atom "more__", .atom (toString (argNames.length - 19))]]
+  let result := rtCall (if direct then "direct-out" else "to-clj") [sig.result.toSx, inner]
+  .list ([.atom s!"clojure.core/{kind}", head] ++ doc ++ [packedParams argNames] ++ check ++ [result])
 
 def specVar (strip name : Name) : String := "lean-spec--" ++ publicName strip name
 
@@ -752,7 +772,6 @@ def specVar (strip name : Name) : String := "lean-spec--" ++ publicName strip na
     that is no Clojure character. -/
 def emitBridge (decls : Std.HashMap Name Decl) (f : Name) (ps : Array Param) (var : CljVar) (sig : PublicSig)
     (body? : Option Name) (portable : Bool) : Except String Sx := do
-  if ps.size > 20 then throw s!"functions with more than 20 parameters are not supported: {f}"
   let quoted (s : String) := Sx.list [.atom "quote", .atom s]
   let fn := Sx.atom "f__"
   let params := sig.params.toList.zip (ps.toList.map fun p => Sx.atom (varName p.x))
@@ -778,7 +797,7 @@ def emitBridge (decls : Std.HashMap Name Decl) (f : Name) (ps : Array Param) (va
 /-- Whether every value comes back from Clojure as it is: a hash map and a hash set do not keep the order of the
     Lean value, and other types have no Clojure values. The fields of a `ref` are those of `MarshalState`. -/
 def Desc.roundTrips : Desc → Bool
-  | .kw k => k != "raw"
+  | .kw _ => true
   | .list d | .array d | .option d | .field1 _ d | .subtype d _ _ => d.roundTrips
   | .prod a b => a.roundTrips && b.roundTrips
   | .ref _ | .fin _ => true
@@ -787,7 +806,7 @@ def Desc.roundTrips : Desc → Bool
 /-- Whether the arguments and the result of `spec` come back from Clojure as they are. -/
 def replaces (spec : Name) : MetaM Bool := do
   let some d := findEnvDecl (← getEnv) spec | return false
-  let (sig, st) ← withoutModifyingEnv <| (publicSig spec d.params).run {}
+  let some (sig, st) ← observing? (withoutModifyingEnv <| (publicSig spec d.params).run {}) | return false
   return (sig.params.filterMap id).all (·.roundTrips) && sig.result.roundTrips && st.fields.all (·.roundTrips)
 
 /-! ## Rendering -/
@@ -812,7 +831,8 @@ def replacements (env : Environment) : Std.HashMap Name Name := Id.run do
         found := found.insert spec target
   return found
 
-def generate (roots : Array Name) (strip : Name) (tagKey : String := "tag") (portable : Bool := false) : MetaM Output := do
+def generate (roots : Array Name) (strip : Name) (tagKey : String := "tag") (portable : Bool := false)
+    (bindings : Array (Name × String) := #[]) : MetaM Output := do
   let env ← getEnv
   let subst := replacements env
   -- The Lean functions of the externs, which the compiler has put into the code that it compiled after a `@[csimp]` lemma.
@@ -836,7 +856,7 @@ def generate (roots : Array Name) (strip : Name) (tagKey : String := "tag") (por
   let baseDecls := replaced ++ original.filter (fun d => !known.contains d.name && !specs.contains d.name) ++
     specDecls original specs
   let baseDeclMap := baseDecls.foldl (fun m d => m.insert d.name d) ({} : Std.HashMap Name Decl)
-  let (bridges, pubForms, types, deciders) ← (do
+  let (bridges, pubForms, types, deciders, imports) ← (do
       let mut bridges : Std.HashMap Name Sx := {}
       for d in baseDecls do
         if let .extern f ps .. := d then
@@ -861,11 +881,18 @@ def generate (roots : Array Name) (strip : Name) (tagKey : String := "tag") (por
           " :lean/result " ++ sig.result.toSx.flat ++
           " :lean/module " ++ quoteString (moduleOf env r) ++ "}"
         let metaStr := "^" ++ descriptor ++ " " ++ publicName strip r
-        acc := acc.push (emitPublic (.atom metaStr) baseDeclMap t sig)
+        let doc? ← Lean.findDocString? env r
+        acc := acc.push (emitPublic (.atom metaStr) baseDeclMap t sig (doc? := doc?))
+        acc := acc.push (emitPublic (.atom ("direct--" ++ publicName strip r)) baseDeclMap t sig
+          (direct := true))
+        for (d, i) in (sig.params.filterMap id).toList.zipIdx do
+          if d matches .ref _ | .field1 .. then
+            acc := acc.push (.list [.atom "def", .atom s!"construct--{publicName strip r}--{i}",
+              rtCall "direct-constructor" [d.toSx]])
         if portable then
           acc := acc.push (rtCall "describe!" [.atom (publicName strip r), .atom descriptor])
       let st ← get
-      return (bridges, acc, st.types, st.deciders) : MarshalM _).run' { strip, tagKey }
+      return (bridges, acc, st.types.filter (fun (k, _) => !st.externalTypes.contains k), st.deciders, st.imports) : MarshalM _).run' { strip, tagKey, bindings }
   let env ← getEnv
   let decDecls ← if deciders.isEmpty then pure #[] else collected env deciders {}
   let decls := baseDecls ++ decDecls.filter fun d => !baseDeclMap.contains d.name
@@ -887,7 +914,7 @@ def generate (roots : Array Name) (strip : Name) (tagKey : String := "tag") (por
     | .extern f .. => if bridges.contains f then names := names.push (.atom (internalName f))
   for d in decls.reverse do
     if let some bridge := bridges[d.name]? then body := body.push bridge
-    match emitDecl env declMap tcSet d with
+    match emitDecl portable env declMap tcSet d with
     | .ok fs => body := body ++ fs.toArray
     | .error e => throwError e
   let header : Array Sx := #[
@@ -896,7 +923,7 @@ def generate (roots : Array Name) (strip : Name) (tagKey : String := "tag") (por
   let registrations :=
     types.map (fun (k, sx) => rtCall "register-type!" [.atom (quoteString k), sx])
   return {
-    hostNamespaces := if portable then (decls.filterMap fun d => (cljVarOf env d.name).map (·.ns)).toList.eraseDups.toArray else #[]
+    hostNamespaces := imports ++ if portable then (decls.filterMap fun d => (cljVarOf env d.name).map (fun v => v.ns)).toList.eraseDups.toArray else #[]
     forms := header ++ body ++ registrations ++ pubForms
     publics := roots.map fun r => (r, publicName strip r)
     functions := replaced.filterMap fun

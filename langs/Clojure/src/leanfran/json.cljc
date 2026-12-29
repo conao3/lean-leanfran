@@ -2,6 +2,7 @@
   "JSON values and JSON Schema for Lean types. Requires Malli."
   (:require
     #?(:clj [clojure.data.json :as json])
+    [clojure.walk :as walk]
     [leanfran.types :as types]
     [malli.json-schema :as schema]))
 
@@ -9,13 +10,18 @@
 (defn write-str
   "Encode a JSON value, preserving arbitrary precision integers as JSON numbers."
   [value]
-  #?(:clj (json/write-str value)
-     :cljs (js/JSON.stringify
-             (clj->js value)
-             (fn [_ v]
-               (if (= "bigint" (js* "typeof ~{}" v))
-                 ((aget js/JSON "rawJSON") (str v))
-                 v)))))
+  (let [value (walk/postwalk
+                (fn [x]
+                  #?(:clj (if (bytes? x) (mapv #(bit-and 255 %) x) x)
+                     :cljs (if (instance? js/Uint8Array x) (vec (js/Array.from x)) x)))
+                value)]
+    #?(:clj (json/write-str value)
+       :cljs (js/JSON.stringify
+               (clj->js value)
+               (fn [_ v]
+                 (if (= "bigint" (js* "typeof ~{}" v))
+                   ((aget js/JSON "rawJSON") (str v))
+                   v))))))
 
 
 (defn read-str

@@ -348,7 +348,9 @@
                    (core/render (create-ns ns) block body tag-key)
                    (catch RuntimeException e (fail file line column (ex-message e))))
         source (:source rendered)
-        parts (:parts rendered)
+        split (count (core/model-types body))
+        parts (drop split (:parts rendered))
+        positions (drop split positions)
         [prelude postlude] (core/surroundings module options)]
     (when-let [used (first (remove #(contains? by-module %)
                                    (filter #(str/starts-with? % "LeanCljEmbed.") (:imports options))))]
@@ -358,7 +360,7 @@
      "needs_models" (boolean (needs-models? b))
      "path" (str (str/replace module "." "/") ".lean")
      "prelude" prelude
-     "text" source
+     "text" (str/join "\n\n" (map :text parts))
      "postlude" postlude
      "map" (source-map parts (map #(part-positions text starts %1 (:text %2)) positions parts))
      "origin" {"file" file "line" line "column" column}

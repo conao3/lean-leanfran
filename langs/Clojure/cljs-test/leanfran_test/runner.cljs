@@ -21,7 +21,7 @@
       ticket {:count 7 :label "😀ab"}
       hi (js/BigInt "18446744073709551615")
       lo (js/BigInt "-9223372036854775808")
-      payload {:data [0 128 255]}]
+      payload [0 128 255]]
   (check (= 43 (portable/call-host 21)))
   (check (= (:count row) (portable/wide-nat nil) (portable/wide-size nil)))
   (check (= (- (:count row)) (portable/wide-int nil) (portable/signed-size nil)))
@@ -39,8 +39,11 @@
   (rejects #(contract/refined 5))
   (check (= [255 [-128 [hi lo]]] (contract/widths 255 -128 hi lo)))
   (rejects #(contract/widths 0 0 9007199254740992.0 0))
-  (check (= payload (contract/binary payload)))
-  (check (= {:val 42} (contract/basic 42)))
+  (check (= payload (vec (js/Array.from (contract/binary (js/Uint8Array. (to-array payload)))))))
+  (rejects #(contract/binary [256]))
+  (check (= 12 (rt/direct-field (contract/direct--record (contract/construct--record--0 "ok" true 12 0)) :count)))
+  (doseq [bad ["" "ab" "\ud800" 55296 1114112]] (rejects #(rt/from-clj :char bad)))
+  (check (= 42 (contract/basic 42)))
   (check (= 4 (rt/to-clj :nat (rt/lean_string_utf8_byte_size "😀"))))
   (check (= "NaN" (rt/lean_float_to_string ##NaN)))
   (check (= "-inf" (rt/lean_float_to_string ##-Inf)))

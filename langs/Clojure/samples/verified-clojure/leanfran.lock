@@ -4,7 +4,7 @@
   "languages": {
     "clojure": {
       "inputs": {
-        "compiler": "4/4.37.1",
+        "compiler": "5/4.37.1",
         "library": "521611d090b9bb74519477c7049052a6a304dc4b56ea4529d798367f485e5158",
         "host": "",
         "proofs": "4e8ddfb858d8fc788649827f83df4d29264ebe64d1ba43bdefd089b14e80ec9b"
@@ -13,17 +13,17 @@
         {
           "name": "verified.sort/proofs",
           "source": "src/verified/sort.clj",
-          "hash": "e35aacec3d1f0aab1d4599ec95e22f1e878aa32913aa5cdd3f7f297a7298b578"
+          "hash": "ba34293abae01890bac205bf97ac45acac5187728eb0ad5eca2a99b1769379be"
         },
         {
           "name": "verified.sort/spec",
           "source": "src/verified/sort.clj",
-          "hash": "42d1bc312aa2e57d7c5a94f423051520d64fb71d44a81a5a56c0503112b6aaab"
+          "hash": "f1f67df11d4389e4afbc0fe25354b370a2d84ce4813b38279a6c0c9658c192e8"
         },
         {
           "name": "verified.sum/spec",
           "source": "src/verified/sum.clj",
-          "hash": "8c5ccbaad8e2e8b16b36a4c8fc75b44cc882c014f694a641d60c963d5fb7398b"
+          "hash": "b779d462979c6fdf833675dbdc3cb31e625998812d4e68da4bcdfdef59ab052d"
         }
       ],
       "theorems": [],

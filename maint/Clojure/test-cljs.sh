@@ -4,7 +4,7 @@ cd "$(dirname "$0")/../../langs/Clojure"
 ulimit -s 65536
 compiler=${LEANFRAN_CLI:-$(realpath ../../.lake/build/bin/leanfran)}
 cli=("$compiler" --lang clojure)
-lake build oracle LeanCljTest
+stdbuf -oL lake build -v oracle LeanCljTest
 out=test-out/portable-modules
 mkdir -p "$out/leanfran_test"
 (cd ../../tests/generate && lean -o "../../langs/Clojure/$out/Contract.olean" Contract.lean)
