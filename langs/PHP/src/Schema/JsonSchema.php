@@ -72,6 +72,7 @@ final class JsonSchema
             'bool' => ['type' => 'boolean'],
             'char' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 1],
             'string' => ['type' => 'string'],
+            'bytes' => ['type' => 'array', 'items' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 255]],
             'float', 'float32' => ['type' => 'number'],
             'unit' => ['type' => 'object', 'additionalProperties' => false],
             'list', 'array' => ['type' => 'array', 'items' => $this->generate($d->first())],

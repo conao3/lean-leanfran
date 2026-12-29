@@ -51,7 +51,7 @@ def NameClaims.claim (claims : NameClaims) (base : String) : Except String (Stri
   return (name, { counts := claims.counts.insert key count, used := claims.used.insert name.toLower })
 
 inductive Desc where
-  | nat | int | bool | char | string | float | float32 | unit
+  | nat | int | bool | char | string | bytes | float | float32 | unit
   | uint (bits : Nat)
   | sint (bits : Nat)
   | usize | isize
@@ -96,6 +96,7 @@ inductive TypeKind where
   deriving Inhabited
 
 structure TypeDef where
+  doc? : Option String
   ident : String
   pretty : String
   kind : TypeKind
@@ -192,6 +193,7 @@ partial def descOf (t : Lean.Expr) : MarshalM Desc := do
     if nullable (← get) d then
       throwError "ambiguous `Option` `{t}` (`none` and `some` can both be null)"
     return .option d
+  if c == ``ByteArray && args.isEmpty then return .bytes
   if let some d ← builtin? constructors descOf option c args then return d
   if c == ``Subtype && orig.getAppFn.constName? != some ``Subtype then
     return ← namedDesc c t args orig.getAppFn.constName?
@@ -244,6 +246,7 @@ partial def typeDef (c : Name) (t : Lean.Expr) (args : Array Lean.Expr) (ident :
   let cfg ← read
   let some (.inductInfo ind) := env.find? c | throwError "unsupported type `{t}`"
   let model := cfg.models[c]?
+  let doc? ← Lean.findDocString? env (alias?.getD c)
   let isStruct := isStructure env c
   let mut variants : Array VariantInfo := #[]
   let mut trivial := none
@@ -294,9 +297,9 @@ partial def typeDef (c : Name) (t : Lean.Expr) (args : Array Lean.Expr) (ident :
       if c == ``Subtype then
         let some fi := v.1.fields[0]? | throwError "a subtype without a value: `{t}`"
         let some inv := v.1.invariants[0]? | throwError "a subtype without a property: `{t}`"
-        return { ident, pretty := ← ppType t,
+        return { doc?, ident, pretty := ← ppType t,
                  anonymous := alias?.isNone, kind := .subtype fi.desc inv fi.bounds }
-      return { ident, pretty := ← ppType t, kind := .struct v.1 trivial, model }
+      return { doc?, ident, pretty := ← ppType t, kind := .struct v.1 trivial, model }
   let kind ← if variants.all (fun v => v.fields.isEmpty && v.invariants.isEmpty) then
       pure (TypeKind.enum (variants.map (·.name)))
     else do
@@ -305,11 +308,12 @@ partial def typeDef (c : Name) (t : Lean.Expr) (args : Array Lean.Expr) (ident :
         let ctor ← if external then pure base else freshIdent base
         return { v with ident := ctor }
       pure (.sum vs trivial)
-  return { ident, pretty := ← ppType t, kind, model }
+  return { doc?, ident, pretty := ← ppType t, kind, model }
 
 end
 
 structure PublicSig where
+  doc? : Option String
   params : Array (Parameter Desc)
   result : Desc
   io : Bool
@@ -318,7 +322,8 @@ structure PublicSig where
 def publicSig (name : Name) (ps : Array Param) : MarshalM PublicSig := do
   let type ← signatureText name
   let (params, result, io) ← valueSignature name ps.size
-    { ident := phpIdent ∘ camelJoin } descOf
-  return { params, result, io, type }
+    { ident := phpIdent ∘ camelJoin } descOf (allowBaseIO := true)
+  let doc? ← Lean.findDocString? (← getEnv) name
+  return { doc?, params, result, io, type }
 
 end LeanPhp

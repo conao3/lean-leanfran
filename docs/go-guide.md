@@ -130,6 +130,10 @@ Generated enums have a comparable struct type with a private field. Create a val
 | `α × β` | `leanfran.Pair[A, B]` |
 | `Except ε α` as a field or argument | `leanfran.Except[E, A]` with `Error *E` and `Ok A` |
 
+A Lean docstring on a public function or structure becomes a Go documentation comment. For example, in the pricing sample, the comment on `Total` appears above its declaration.
+
+`BaseIO α` returns the Go representation of `α` directly. For example, `ByteArray → BaseIO ByteArray` generates `func ReadBytes([]byte) []byte` for a definition named `readBytes`. Input validation and top-level `Except` results follow the same rules as pure functions.
+
 Use Go literals or `New<Type>` for types with invariants. Constructors, `Validate`, JSON decoding, and generated functions check Lean invariants and constraints such as nonnegative naturals, valid UTF-8, and Unicode scalar values. A generated function returns an `error` if it takes a Go input that requires validation or if its Lean result is `IO` or a top-level `Except`. Inputs that require validation include `Nat`, `Int`, `Fin`, `String`, `Char`, subtypes, types with proof fields, and sealed interfaces. Containers and records require validation when their members do. Fixed-width numbers, booleans, byte arrays, unit values, and generated enums can be passed directly. A function with no possible error returns just its result. A `Unit` result contributes no Go return value. Use `errors.As` to inspect `*leanfran.ValidationError`, `*leanfran.ExceptError[E]`, and `*leanfran.IOError`. A validation error contains issues with a message and path for each failing field or parameter. Lean runtime failures such as unreachable IR propagate as `*rt.InternalPanic`.
 
 ```go
@@ -338,6 +342,8 @@ The commands exit with status 0 on success and 1 when `status` prints a `stale`,
 
 ## Configuration
 
+For a Go module in `[[generate]]`, the package name defaults to the last component of the Lean module name in lowercase. Use `as` to choose another name, for example `modules = [{ name = "Range", as = "interval" }]`. The generator rejects Go keywords such as `range`, the blank identifier `_`, and names outside `[A-Za-z_][A-Za-z0-9_]*`. Run `leanfran config check` to validate explicit modules before building. The generator checks glob matches after expansion.
+
 The project file `leanfran.toml` is optional. The [settings of `sync`, `check` and `status`](generate-guide.md#settings-of-sync-check-and-status) describe the project root, `[check]`, `[[require]]` and projects with several languages.
 
 ```toml
@@ -482,4 +488,4 @@ For a postcondition, the first line says `<name in the block> does not hold`, an
 
 ## Limits
 
-The public generator accepts concrete data types and monomorphic functions. The summary identifies indexed families, type classes, propositions, private declarations, constructors with type fields, and propositions without a synthesizable `Decidable` instance that it skips for Go data conversion. The public layer also skips function-valued types and types from the `Std`, `Lean`, `IO`, and `System` namespaces, along with `Thunk` and `Task`. Public functions can return `IO` results.
+The public generator accepts concrete data types and monomorphic functions. The summary identifies indexed families, type classes, propositions, private declarations, constructors with type fields, and propositions without a synthesizable `Decidable` instance that it skips for Go data conversion. The public layer also skips function-valued types and types from the `Std`, `Lean`, `IO`, and `System` namespaces, along with `Thunk` and `Task`. Public functions can return `IO` and `BaseIO` results.

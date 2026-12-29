@@ -3,20 +3,20 @@
   "version": 1,
   "languages": {
     "go": {
-      "compiler": "15/4.37.1",
+      "compiler": "16/4.37.1",
       "require": [],
       "inputs": "",
       "blocks": [
         {
           "name": "example.com/embed-models/orders",
           "source": "orders/orders.go",
-          "hash": "35e89e5ecc88116253c2fb63ceb36fbffb6e25bec2057957d37f633ff9205a2e",
+          "hash": "1d56d601bc3ee69546fb524c13ef1133996cdca858cf16a7e177fd8d21939010",
           "files": ["orders/leanfran_funcs_gen.go", "orders/leanfran_lean_gen.go", "orders/leanfran_types_gen.go"]
         },
         {
           "name": "example.com/embed-models/receipts",
           "source": "receipts/receipt.lean",
-          "hash": "8fb20a36aa9e23d91ba5c81bdf250e0ea27f022339fc4b59b74e9d12aa19de84",
+          "hash": "69ab329f7810d62292f341ec09426b71e291b21d02ecf057c072b022a6e6be86",
           "files": ["receipts/leanfran_funcs_gen.go", "receipts/leanfran_lean_gen.go", "receipts/leanfran_types_gen.go"]
         }
       ],

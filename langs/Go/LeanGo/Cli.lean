@@ -11,7 +11,7 @@ open Leanfran.Module (Fields Job Language Summary)
 
 namespace LeanGo.Cli
 
-def generatorVersion : String := "15"
+def generatorVersion : String := "16"
 
 structure Data where
   package? : Option String := none
@@ -222,6 +222,10 @@ def moduleGenerate : Language Data := {
 
 def policy : Check.Policy := {library := #[`LeanGoLib], models := #[`LeanGoModel]}
 
+def defaultPackage : Name → String
+  | .str _ s => s.toLower
+  | module => module.toString
+
 def generateBackend : Leanfran.Generate.Backend := {
   lang := "go"
   pathPolicy := .required
@@ -229,11 +233,13 @@ def generateBackend : Leanfran.Generate.Backend := {
   allowTagKey := false
   caseInsensitiveOutput := false
   constant? := none
-  validateEntry := fun _ => pure ()
-  defaultOutput := fun
-    | .str _ s => s.toLower
-    | module => module.toString
-  validateOutput := fun _ => pure ()
+  validateEntry := fun e => do
+    for spec in e.modules do
+      if spec.glob.isNone then
+        let pkg := spec.as?.getD (defaultPackage spec.name)
+        if let .error msg := checkPackage pkg then Config.failAt spec.ref msg
+  defaultOutput := defaultPackage
+  validateOutput := fun m => checkPackage m.output
   outputOf := fun e m => .dir (e.outDir / m.output)
   jobPath? := fun e m => some s!"{e.path}/{m.output}"
   jobFields := fun _ _ m => [("package", toJson m.output)] }

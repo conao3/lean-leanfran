@@ -4,7 +4,7 @@ cd "$(dirname "$0")/../../langs/PHP"
 
 export LEAN_BACKTRACE=0
 [[ -n ${LEANFRAN_COMPILER_BUILT:-} ]] || lake --dir ../.. build leanfran
-lake build oracle LeanPhpTest.Unsupported
+stdbuf -oL lake build -v oracle LeanPhpTest.Unsupported
 mkdir -p test-out
 printf 'control input\n' > test-out/diff.in
 

@@ -107,6 +107,7 @@ partial def Desc.modelField (d : Desc) (shape : String) : Desc :=
     | _ => d
 
 structure TypeDef where
+  doc? : Option String
   ident : String
   kind : TypeKind
   anonymous : Bool := false
@@ -264,6 +265,7 @@ partial def typeDef (c : Name) (t : Lean.Expr) (args : Array Lean.Expr) (ident :
   let env ← getEnv
   let cfg ← read
   let some (.inductInfo ind) := env.find? c | throwError "unsupported type `{t}`"
+  let doc? ← Lean.findDocString? env (alias?.getD c)
   let isStruct := isStructure env c
   let mut variants : Array VariantInfo := #[]
   let mut trivial := none
@@ -317,10 +319,10 @@ partial def typeDef (c : Name) (t : Lean.Expr) (args : Array Lean.Expr) (ident :
         let some fi := v.1.fields[0]? | throwError "a subtype without a value: `{t}`"
         let some inv := v.1.invariants[0]? | throwError "a subtype without a property: `{t}`"
         let constructor ← if alias?.isNone || external then pure none else some <$> freshIdent ("New" ++ ident)
-        return { ident, constructor,
+        return { doc?, ident, constructor,
                  anonymous := alias?.isNone, kind := .subtype fi.desc inv fi.bounds }
       let constructor ← if v.1.invariants.isEmpty || external || model.isSome then pure none else some <$> freshIdent ("New" ++ ident)
-      return { ident, kind := .struct { v.1 with constructor } trivial, model }
+      return { doc?, ident, kind := .struct { v.1 with constructor } trivial, model }
   let kind ← if variants.size == 1 && model.isNone then do
       let v := variants[0]!
       let constructor ← if external || v.invariants.isEmpty then pure none else some <$> freshIdent ("New" ++ ident)
@@ -341,7 +343,7 @@ partial def typeDef (c : Name) (t : Lean.Expr) (args : Array Lean.Expr) (ident :
   let decoder ← match kind with
     | .sum vs _ => if external || vs.size == 1 then pure none else some <$> freshIdent ("Unmarshal" ++ ident)
     | _ => pure none
-  return { ident, decoder, kind, model }
+  return { doc?, ident, decoder, kind, model }
 
 end
 
@@ -387,6 +389,7 @@ partial def Desc.convertible : Desc → Bool
   | _ => true
 
 structure PublicSig where
+  doc? : Option String
   params : Array (Parameter Desc)
   result : Desc
   io : Bool
@@ -394,7 +397,8 @@ structure PublicSig where
 def publicSig (name : Name) (ps : Array Param) (describe : Lean.Expr → MarshalM Desc := descOf) :
     MarshalM PublicSig := do
   let (params, result, io) ← valueSignature name ps.size
-    { ident := camelJoin, reserved := goReserved, anonymous := "" } describe (keepAliases := true)
-  return { params, result, io }
+    { ident := camelJoin, reserved := goReserved, anonymous := "" } describe (keepAliases := true) (allowBaseIO := true)
+  let doc? ← Lean.findDocString? (← getEnv) name
+  return { doc?, params, result, io }
 
 end LeanGo

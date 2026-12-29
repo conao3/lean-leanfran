@@ -2,6 +2,16 @@ import Lean.Data.Json
 
 namespace LeanPhpTest.Public
 
+/-- A binary payload with a */ delimiter. -/
+structure Packet where
+  payload : ByteArray
+
+/-- Reads the bytes.
+Preserves */ and arbitrary binary data. -/
+def readBytes (payload : ByteArray) : BaseIO ByteArray := pure payload
+
+def packetEcho (packet : Packet) : Packet := packet
+
 structure Range where
   lo : Nat
   hi : Nat

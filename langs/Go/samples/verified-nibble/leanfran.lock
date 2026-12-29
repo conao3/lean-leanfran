@@ -4,7 +4,7 @@
   "languages": {
     "go": {
       "inputs": {
-        "compiler": "15/4.37.1",
+        "compiler": "16/4.37.1",
         "library": "2e50203e272af87130394c258690df13f3fb60bb5ec51f571828981df32ff88c",
         "host": "fd93cd22132f7faca51ffd5069cd631fee67eb0fc83fb12860e35f4ad44d9421",
         "proofs": "354d2da1a6fec3bd6def4ce256c8fabec5aa658f5dcc1e148d5d79dbfee797e2"
@@ -13,7 +13,7 @@
         {
           "name": "example.com/verified-nibble",
           "source": "nibble.go",
-          "hash": "8fcbf869f8a1b8e4f70738c70d7177b4d7a808d74972766789ae4429c25d0853"
+          "hash": "a779a4cb5ea7a26994153ba99eacaf3bef77c17d72889b7e684fdf7a70887cec"
         }
       ],
       "theorems": [],
@@ -21,7 +21,7 @@
         {
           "id": "example.com/verified-nibble.Nibble",
           "source": "nibble.go",
-          "hash": "2f8b2e91ef70d42cefd44ea2e88f694ba5b04c96078aa77fa06ae3aadb8038fb",
+          "hash": "d7fc53314afdcabd68e17cd00a86c373e8311e937ac8bd3f714d55c8e79743fb",
           "model": "LeanGoModel.B6578616d706c652e636f6d2f76657269666965642d6e6962626c65.Nibble",
           "dependencies": [],
           "obligations": [

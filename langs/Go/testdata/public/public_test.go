@@ -51,6 +51,9 @@ func TestScalarAndContainerRoundTrip(t *testing.T) {
 	}
 	public.UnitEcho(struct{}{})
 	data := []byte{0, 12, 255}
+	if got := public.ReadBytes(data); !reflect.DeepEqual(got, data) {
+		t.Fatalf("ReadBytes returned %v", got)
+	}
 	bytes := public.ByteEcho(data)
 	data[2] = 0
 	if len(bytes) != 3 || bytes[2] != 255 {

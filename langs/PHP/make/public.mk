@@ -9,7 +9,7 @@ PUBLIC_OUT := test-out/public
 
 public-fixtures: vendor/autoload.php build
 	$(show-php-version)
-	lake build oracle-public LeanPhpTest.PublicNames LeanPhpTest.PublicSkipped LeanPhpTest.PublicExternal
+	stdbuf -oL lake build -v oracle-public LeanPhpTest.PublicNames LeanPhpTest.PublicSkipped LeanPhpTest.PublicExternal
 	mkdir -p $(PUBLIC_OUT)
 	$(PUBLIC_GEN) --module-name LeanPhpTest.Public --output-dir $(PUBLIC_OUT)/pricing \
 		--php-namespace 'App\Lean\Pricing' --facade Pricing > $(PUBLIC_OUT)/pricing.json
