@@ -68,6 +68,7 @@ export class PropertyFailure extends Error {
 
 export interface CheckOptions {
   readonly numRuns?: number
+  readonly sometimes?: Record<string, (...argsAndResult: any[]) => boolean>
   readonly seed?: number
   readonly range?: { readonly min: bigint; readonly max: bigint }
 }
@@ -468,12 +469,17 @@ export async function checkModel(fn: Spec, options: CheckOptions = {}): Promise<
       what: "mismatch",
       detail: `expected: ${want}, got: ${got}`,
     })
-  let calls = 0
-  const run = (args: readonly unknown[]): Counterexample | "discarded" | undefined => {
+  const predicates = Object.entries(options.sometimes ?? {})
+  const reached = new Set<string>()
+  let shrinkCalls = 0
+  const run = (
+    args: readonly unknown[],
+    shrinking = false,
+  ): Counterexample | "discarded" | undefined => {
     try {
       if (requires !== undefined && callSpec("requires", requires, [...args]) !== true)
         return "discarded"
-      calls++
+      if (shrinking) shrinkCalls++
       let result: unknown
       try {
         result = Reflect.apply(fn, undefined, structuredClone(args))
@@ -492,6 +498,17 @@ export async function checkModel(fn: Spec, options: CheckOptions = {}): Promise<
       }
       for (const [label, e] of ensures)
         if (callSpec(label, e, [...args, result]) !== true) return broken(label, e, show(result))
+      for (const [label, predicate] of predicates) {
+        try {
+          if (predicate(...args, result) && !shrinking) reached.add(label)
+        } catch (e) {
+          return new Counterexample({
+            label,
+            what: "the sometimes predicate failed",
+            detail: `error: ${errorText(e)}`,
+          })
+        }
+      }
       return undefined
     } catch (e) {
       if (e instanceof Counterexample) return e
@@ -514,7 +531,14 @@ export async function checkModel(fn: Spec, options: CheckOptions = {}): Promise<
     maxSkipsPerRun: 100,
     endOnFailure: true,
   })
-  if (!details.failed) return
+  if (!details.failed && details.numRuns === Number(numRuns)) {
+    for (const [label] of predicates)
+      if (!reached.has(label))
+        throw new PropertyFailure(
+          `${modelId(entry, file)} [${label}]: sometimes predicate was not reached in ${numRuns} inputs (seed ${seed})`,
+        )
+    return
+  }
   const id = modelId(entry, file)
   if (details.counterexample === null)
     throw new PropertyFailure(
@@ -522,11 +546,10 @@ export async function checkModel(fn: Spec, options: CheckOptions = {}): Promise<
     )
   if (first === undefined) throw details.errorInstance
   let { mismatch: failure } = first
-  calls = 0
   const input = shrink(details.counterexample[0], (args) => {
-    if (calls >= MAX_SHRINK_CALLS) return false
+    if (shrinkCalls >= MAX_SHRINK_CALLS) return false
     if (!sig.params.every((p, i) => fits(p.type, p.nat, tables, options, args[i]))) return false
-    const r = run(args)
+    const r = run(args, true)
     if (!(r instanceof Counterexample)) return false
     if (r.mismatch.label !== failure.label || r.mismatch.what !== failure.what) return false
     failure = r.mismatch

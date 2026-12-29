@@ -26,6 +26,8 @@ VERIFY_SHARD_1_TESTS := \
 VERIFY_SHARD_2_TESTS := \
     test_wide_shrink_limits_spec_on_intermediate_inputs \
     test_specs_that_take_too_many_steps_fail \
+    test_sometimes_counts_only_accepted_inputs \
+    test_sometimes_reports_predicate_exceptions \
     test_function_hash_covers_the_models_of_its_types \
     test_ensures_labels \
     test_replaced_specs_in_any_import_order \

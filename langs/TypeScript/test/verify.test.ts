@@ -44,6 +44,15 @@ function counted(n: number): number {
 
 model(counted, { refines: spec.succ })
 
+let unsafeResults = 0
+
+function sometimesUnsafe(n: number): number {
+  calls++
+  return calls <= unsafeResults ? Number.MAX_SAFE_INTEGER + 1 : n + 1
+}
+
+model(sometimesUnsafe, { refines: spec.succ })
+
 let firstFailure = 0
 
 function late(x: number, lo: number, hi: number): number {
@@ -272,6 +281,46 @@ describe("checkModel", () => {
     calls = 0
     await checkModel(ordered, { numRuns: 50 })
     expect(calls).toBe(50)
+  })
+
+  test("sometimes checks every accepted input and reports the first missed label", async () => {
+    const valid = vi.fn((n: number, result: number) => result === n + 1)
+    const options = { numRuns: 5, seed: 7, range: { min: 0n, max: 10n } }
+    await checkModel(counted, { ...options, sometimes: { valid } })
+    expect(valid).toHaveBeenCalledTimes(5)
+    await expect(
+      checkModel(counted, { ...options, sometimes: { valid, negative: (n: number) => n < 0 } }),
+    ).rejects.toThrow(
+      "counted [negative]: sometimes predicate was not reached in 5 inputs (seed 7)",
+    )
+    expect(valid).toHaveBeenCalledTimes(10)
+  })
+
+  test("sometimes reports the input and exception reproducibly", async () => {
+    const bad = vi.fn(() => {
+      throw new Error("broken")
+    })
+    for (let i = 0; i < 2; i++)
+      await expect(
+        checkModel(counted, { numRuns: 3, seed: 7, sometimes: { bad } }),
+      ).rejects.toThrow(
+        "counted [bad]: the sometimes predicate failed (seed 7, run 0)\n  input: n=0\n  error: Error: broken",
+      )
+  })
+
+  test("only accepted results count at the discard limit", async () => {
+    const reached = vi.fn(() => true)
+    const options = { numRuns: 1, sometimes: { reached }, range: { min: 0n, max: 10n } }
+    calls = 0
+    unsafeResults = 100
+    await checkModel(sometimesUnsafe, options)
+    expect(calls).toBe(101)
+    expect(reached).toHaveBeenCalledTimes(1)
+    calls = 0
+    unsafeResults = 101
+    await expect(checkModel(sometimesUnsafe, options)).rejects.toThrow("only 0 of 1 inputs")
+    expect(calls).toBe(101)
+    expect(reached).toHaveBeenCalledTimes(1)
   })
 
   test("too few inputs satisfy requires", async () => {

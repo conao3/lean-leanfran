@@ -559,7 +559,7 @@ zero-based index of the original failure among accepted inputs; `input` shows th
 after shrinking. If the host call fails, the value is `failed: <reason>`. If a specification
 fails, the report says `the spec failed` and shows `error: <reason>`.
 
-- `checkModel(fn, { numRuns?, seed?, range? })` runs the specifications as a fast-check
+- `checkModel(fn, { numRuns?, seed?, range?, sometimes? })` runs the specifications as a fast-check
   random test (fast-check is an optional peer dependency): it reads the parameter
   types from the source of the `model(...)` call, discards arguments that fail
   `requires` and results that are integers but not safe ones, and throws `PropertyFailure` with
@@ -585,6 +585,10 @@ fails, the report says `the spec failed` and shows `error: <reason>`.
   in place of the last line. A function that throws shows `failed: <error>` as its value, and a specification that
   throws shows `the spec failed` and `error: <error>`. `checkModel` fails when it discards more than 100 arguments
   per run.
+
+  `checkModel(fn, { sometimes: { zero: (x, result) => result === 0 } })` calls each named predicate
+  with the arguments and result of every accepted input. Each predicate must hold at least once.
+  A missed label raises `PropertyFailure` with the seed. A predicate that throws also reports the input and error.
 
 ### Stateful oracle tests
 

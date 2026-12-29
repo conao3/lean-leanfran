@@ -58,11 +58,55 @@ def test_specs_that_take_too_many_steps_fail(monkeypatch):
     def even(n: Annotated[int, Ge(10**15)]) -> int:
         return n
 
+    @model(refines=spec)
+    def loop(n: Annotated[int, Ge(10**15)]) -> int:
+        for _ in range(1):
+            n *= 1
+        return n
+
     steps = "finished within 100 specification steps (seed 1)"
-    for fn, reason in ((same, steps), (even, f"satisfied requires and {steps}")):
+    for fn, reason in ((same, steps), (loop, steps), (even, f"satisfied requires and {steps}")):
         message = f"{fn.__lean_model__.qualname}: only 0 of 3 inputs {reason}"
         with pytest.raises(verify.PropertyFailure, match=f"^{re.escape(message)}$"):
             check_model(fn, max_examples=3, seed=1)
+
+
+def test_sometimes_counts_only_accepted_inputs():
+    seen = []
+
+    @model(refines=lambda n: n + 1, requires=lambda n: n >= 0)
+    def succ(n: int) -> int:
+        return n + 1
+
+    def valid(n, result):
+        seen.append((n, result))
+        return result == n + 1
+
+    with pytest.raises(verify.PropertyFailure) as error:
+        check_model(succ, 5, 7, sometimes={"valid": valid, "negative": lambda n, result: n < 0})
+    assert len(seen) == 5
+    assert all(n >= 0 and result == n + 1 for n, result in seen)
+    assert str(error.value) == (
+        f"{succ.__lean_model__.qualname} [negative]: sometimes predicate was not reached in 5 inputs (seed 7)"
+    )
+    check_model(succ, 5, 7, sometimes={"valid": valid})
+
+
+def test_sometimes_reports_predicate_exceptions():
+    @model(refines=lambda n: n)
+    def same(n: int) -> int:
+        return n
+
+    def broken(n, result):
+        raise ValueError("broken")
+
+    for _ in range(2):
+        with pytest.raises(verify.PropertyFailure) as error:
+            check_model(same, 3, 7, sometimes={"bad": broken})
+        assert str(error.value) == (
+            f"{same.__lean_model__.qualname} [bad]: the sometimes predicate failed (seed 7, run 0)\n"
+            "  input: n=0\n  error: ValueError: broken"
+        )
 
 
 def execute(cmd, cwd):

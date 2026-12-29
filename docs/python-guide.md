@@ -596,6 +596,10 @@ fails, the report says `the spec failed` and shows `error: <reason>`.
   `check_model` fails when it discards more than 100 arguments per run because they do not satisfy `requires` or the
   specification takes more than 100,000 steps.
 
+  `check_model(f, sometimes={"zero": lambda x, result: result == 0})` calls each named predicate
+  with the arguments and result of every accepted input. Each predicate must hold at least once.
+  A missed label raises `PropertyFailure` with the seed. A predicate that throws also reports the input and error.
+
 ## Limits
 
 - leanfran does not expose polymorphic functions, functions taking or returning functions, or
