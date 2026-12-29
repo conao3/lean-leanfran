@@ -3,6 +3,7 @@ defaultTargets = ["leanfran"]
 
 [[lean_lib]]
 name = "Leanfran"
+globs = ["Leanfran.+"]
 
 [[lean_lib]]
 name = "LeanfranTest"
@@ -102,6 +103,18 @@ supportInterpreter = true
 name = "leanfran-embed-test"
 srcDir = "tests/embed"
 root = "EmbedTest"
+
+[[lean_exe]]
+name = "leanfran-clojure-dev"
+srcDir = "tests/lean"
+root = "LeanCljDev"
+supportInterpreter = true
+
+[[lean_exe]]
+name = "leanfran-rust-dev"
+srcDir = "tests/lean"
+root = "LeanRustDev"
+supportInterpreter = true
 
 [[lean_lib]]
 name = "LeanJava"
