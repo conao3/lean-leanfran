@@ -94,4 +94,10 @@ def registeredInit : Unit := ()
 def silent (s : UInt8) (state : UInt8) : UInt8 × Unit := (s + state, ())
 def silentInit : UInt8 := 0
 
+def bank (s : Vector (Fin 5) 3) (inputData : Fin 3 × Fin 5) : Vector (Fin 5) 3 × Fin 5 :=
+  let (i, x) := inputData
+  (s.set i.val x i.isLt, s.get i)
+
+def bankInit : Vector (Fin 5) 3 := Vector.ofFn fun i => ⟨i.val, Nat.lt_trans i.isLt (by decide)⟩
+
 end Machines

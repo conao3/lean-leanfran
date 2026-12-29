@@ -14,7 +14,7 @@ generate() {
         return 1
     }
 }
-machines=(accumulate light lfsr multiplyAdd transfer saturate ticks registered silent)
+machines=(accumulate light lfsr multiplyAdd transfer saturate ticks registered silent bank)
 inits=("${machines[@]/#/Machines.}")
 inits=("${inits[@]/%/Init}")
 generate Vectors

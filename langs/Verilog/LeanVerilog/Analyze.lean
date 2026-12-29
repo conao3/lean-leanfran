@@ -11,6 +11,7 @@ namespace LeanVerilog
 
 inductive HwType where
   | bits (width : Nat)
+  | fin (bound : Nat)
   /-- Constructors without fields. -/
   | enum (count : Nat)
   /-- One constructor, with the suffixes of the ports of its fields. -/
@@ -24,7 +25,7 @@ def enumWidth (count : Nat) : Nat := Build.bitsFor (count - 1)
 /-- The ports of a type: the suffixes of their names and their widths. A type without bits has no port. -/
 partial def HwType.leaves : HwType → Array (String × Nat)
   | .bits width => leaf width
-  | .enum count => leaf (enumWidth count)
+  | .fin count | .enum count => leaf (enumWidth count)
   | .struct fields => nested fields
   | .sum tag ctors => #[(tag, enumWidth ctors.size)] ++ ctors.flatMap nested
 where
@@ -64,9 +65,21 @@ private def arbitrary (name : Name) : MetaM α :=
 private def unsupported (type : Expr) (reason : String) : MetaM α :=
   throwError "the type `{type}` is not synthesizable: {reason}"
 
-private def bitVecWidth (width : Expr) : MetaM Nat := do
+/-- Charge at least one slot per element, even for nested vectors without bits. -/
+private partial def expansionSize : HwType → Nat
+  | .struct fields => max 1 (size fields)
+  | .sum _ ctors => ctors.foldl (fun n fields => n + size fields) 1
+  | _ => 1
+where
+  size (fields : Array (String × HwType)) := fields.foldl (fun n field => n + expansionSize field.2) 0
+
+private def constantSize (width : Expr) (what : MessageData) : MetaM Nat := do
   let n? ← (evalNat (← instantiateMVars width)).run
-  let some n := n? <|> (← whnfD width).rawNatLit? | throwError "the width of `BitVec {width}` is not constant"
+  let some n := n? <|> (← whnfD width).rawNatLit? | throwError "{what} is not constant"
+  return n
+
+private def bitVecWidth (width : Expr) : MetaM Nat := do
+  let n ← constantSize width m!"the width of `BitVec {width}`"
   if n > maxWidth then throwError "`BitVec {n}` has more than {maxWidth} bits"
   return n
 
@@ -84,10 +97,19 @@ partial def describe (type : Expr) : MetaM HwType := do
   | ``UInt64 | ``Int64 => return .bits 64
   | ``USize | ``ISize => unsupported type "its width depends on the platform"
   | ``BitVec => return .bits (← bitVecWidth args[0]!)
+  | ``Fin =>
+    let n ← constantSize args[0]! "the bound of Fin"
+    if n == 0 || n > 2 ^ maxWidth then unsupported type s!"Fin needs a bound from 1 to 2^{maxWidth}"
+    return .fin n
+  | ``Vector =>
+    let n ← constantSize args[1]! "the length of Vector"
+    let elem ← describe args[0]!
+    if n * expansionSize elem > maxNodes then unsupported type s!"Vector exceeds {maxNodes} ports or elements"
+    return .struct ((Array.range n).map fun i => (s!"_{i}", elem))
   | ``Nat | ``Int => arbitrary name
   | ``Float | ``Float32 => unsupported type "floating point has no hardware translation"
   | ``String | ``Char | ``Substring.Raw => unsupported type "text has no hardware translation"
-  | ``Array | ``List | ``Vector | ``ByteArray | ``FloatArray => unsupported type "its length is dynamic"
+  | ``Array | ``List | ``ByteArray | ``FloatArray => unsupported type "its length is dynamic"
   | ``EST.Out | ``ST.Out => unsupported type "`IO` has side effects"
   | _ => pure ()
   let some (.inductInfo info) := (← getEnv).find? name | unsupported type "it is not an inductive type"

@@ -24,17 +24,27 @@ instance : ToJson Port where
   toJson p := Json.mkObj [("name", p.name), ("direction", if p.kind == .input then "input" else "output"),
     ("width", p.width)]
 
+structure Statistics where
+  nodes : Nat
+  maxWidth : Nat
+  stateBits : Nat
+  dividers : Nat
+  maxDividerWidth : Nat
+  deriving Inhabited, ToJson
+
 structure VerilogModule where
   lean : Name
   name : String
   sequential : Bool
   ports : Array Port
+  stats : Statistics
   source : String
   deriving Inhabited
 
 instance : ToJson VerilogModule where
   toJson m := Json.mkObj [("lean", m.lean.toString), ("name", m.name),
-    ("kind", if m.sequential then "sequential" else "combinational"), ("ports", toJson m.ports)]
+    ("kind", if m.sequential then "sequential" else "combinational"), ("ports", toJson m.ports),
+    ("stats", toJson m.stats)]
 
 namespace Emit
 
@@ -92,12 +102,21 @@ def expression (netlist : Netlist) (wires : Std.HashMap Nat String) (n : Node) :
   | .asUnsigned a => s!"$unsigned({o a})"
   | .const _ | .input _ => o n
 
-/-- The declarations of the wires, and the text of each root. -/
-def wires (netlist : Netlist) (used : Std.HashSet String) (roots : Array Node) : String × Array String := Id.run do
+/-- Emit wires and count each reachable node once, including shared subexpressions. -/
+def wires (netlist : Netlist) (used : Std.HashSet String) (roots : Array Node) (stateBits := 0) :
+    String × Array String × Statistics := Id.run do
   let mut names := {}
   let mut out := ""
   let mut next := 1
-  for n in reachable netlist roots do
+  let live := reachable netlist roots
+  let mut widest := 0
+  let mut dividers := 0
+  let mut maxDividerWidth := 0
+  for n in live do
+    widest := max widest n.width
+    if netlist.op n matches .div .. | .mod .. | .sdiv .. | .srem .. then
+      dividers := dividers + 1
+      maxDividerWidth := max maxDividerWidth n.width
     if netlist.op n matches .const _ | .input _ then continue
     while used.contains s!"n{next}" do next := next + 1
     let name := s!"n{next}"
@@ -105,7 +124,8 @@ def wires (netlist : Netlist) (used : Std.HashSet String) (roots : Array Node) :
     let sign := if n.signed then "signed " else ""
     out := out ++ s!"    wire {sign}{range n.width}{name} = {expression netlist names n};\n"
     names := names.insert n.id name
-  return (out, roots.map (operand netlist names))
+  return (out, roots.map (operand netlist names),
+    {nodes := live.size, maxWidth := widest, stateBits, dividers, maxDividerWidth})
 
 def ports (name : String) (type : HwType) (kind : PortKind := .input) : Array Port :=
   type.leaves.map fun (suffix, width) => {name := name ++ suffix, kind, width}
@@ -136,13 +156,14 @@ def combinational (ctx : Leanfran.Synth.Context) (allowDividers : Bool) (lean : 
   let inputs := sig.params.flatMap fun (param, type) => ports param type
   let outputs := ports "out" sig.result .output
   let all := inputs ++ outputs
+  if all.size > maxNodes then throw s!"more than {maxNodes} ports"
   let used ← claim {} all
   if outputs.isEmpty then throw "the result has no bits, so the module has no output"
   let (roots, netlist) ← evaluate ctx allowDividers do
     Eval.output sig.result (← Eval.call lean (← sig.params.mapM fun (param, type) => Eval.input param type))
-  let (body, texts) := wires netlist used roots
+  let (body, texts, stats) := wires netlist used roots
   let assignments := (outputs.zip texts).map fun (p, text) => s!"    assign {p.name} = {text};\n"
-  return {lean, name, sequential := false, ports := all
+  return {lean, name, stats, sequential := false, ports := all
           source := moduleText lean name all (body ++ String.join assignments.toList)}
 
 /-- The nodes of a constant initial state. -/
@@ -167,6 +188,7 @@ def sequential (ctx : Leanfran.Synth.Context) (allowDividers : Bool) (lean init 
   let inputs := ports param inputType
   let outputs := ports "out" outputType .register
   let all := control ++ inputs ++ outputs ++ #[valid]
+  if all.size > maxNodes then throw s!"more than {maxNodes} ports"
   let used ← claim {} all
   let stateName := registerName used stateType
   let state := ports stateName stateType .register
@@ -174,7 +196,8 @@ def sequential (ctx : Leanfran.Synth.Context) (allowDividers : Bool) (lean init 
   let (initial, _) ← evaluate ctx allowDividers (initialState stateType init)
   let (roots, netlist) ← evaluate ctx allowDividers do
     Eval.output sig.result (← Eval.call lean #[← Eval.input stateName stateType, ← Eval.input param inputType])
-  let (body, texts) := wires netlist used roots
+  let stateBits := state.foldl (fun bits port => bits + port.width) 0
+  let (body, texts, stats) := wires netlist used roots stateBits
   let assign (p : Port) (value : String) := s!"            {p.name} <= {value};\n"
   let zero (p : Port) := assign p (literal p.width 0)
   let lines (values : Array String) := String.join values.toList
@@ -184,7 +207,7 @@ def sequential (ctx : Leanfran.Synth.Context) (allowDividers : Bool) (lean init 
     zero valid ++ "        end else if (en) begin\n" ++
     lines (((state ++ outputs).zip texts).map fun (p, text) => assign p text) ++ assign valid "1'b1" ++
     "        end else begin\n" ++ zero valid ++ "        end\n    end\n"
-  return {lean, name, sequential := true, ports := all
+  return {lean, name, stats, sequential := true, ports := all
           source := moduleText lean name all (registers ++ body ++ update)}
 
 end Emit
@@ -194,7 +217,7 @@ def moduleName (strip name : Name) : String :=
 
 /-- The Verilog module of a definition, or the reason why it has none. A definition with an initial state is a step
     function of a clocked module. -/
-def generateModule (strip lean : Name) (init? : Option Name) (allowDividers : Bool) :
+def generateModule (library : Leanfran.Synth.Library) (strip lean : Name) (init? : Option Name) (allowDividers : Bool) :
     CoreM (Except String VerilogModule) := do
   let env ← getEnv
   let name := moduleName strip lean
@@ -207,7 +230,6 @@ def generateModule (strip lean : Name) (init? : Option Name) (allowDividers : Bo
     let roots := #[lean] ++ init?.toArray
     for root in roots do
       if (← collectAxioms root).contains ``sorryAx then return .error s!"`{root}` depends on `sorry`"
-    let library ← Eval.library
     let ctx : Leanfran.Synth.Context := {env, library}
     let result := match init? with
       | some init => Emit.sequential ctx allowDividers lean init name sig

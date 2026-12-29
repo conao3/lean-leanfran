@@ -8,7 +8,9 @@ def text (s : String) : UInt8 := s.length.toUInt8
 def letter (c : Char) : UInt32 := c.val
 def list (xs : List UInt8) : UInt8 := xs.head?.getD 0
 def array (xs : Array UInt8) : UInt8 := xs.size.toUInt8
-def vector (xs : Vector UInt8 4) : UInt8 := xs[0]
+def largeVector (_ : Vector (Vector UInt8 500) 500) : Bool := true
+def emptyFin (_ : Fin 0) : Bool := true
+def largeFin (_ : Fin (2 ^ 64 + 1)) : Bool := true
 def bytes (x : UInt8) : ByteArray := ⟨#[x]⟩
 def float (x : Float) : Bool := x < 1
 def word (x : USize) : USize := x + 1
@@ -117,6 +119,9 @@ def stepMissing (s : UInt8) (i : UInt8) : UInt8 × UInt8 := step s i
 
 def notStep (s : UInt8) (i : UInt8) : UInt8 := s + i
 def otherState (s : UInt8) (_ : UInt8) : UInt16 × UInt8 := (s.toUInt16, s)
+
+def firstLane (xs : Vector UInt8 4) : UInt8 := xs[0]
+def emptyFold (xs : Vector UInt8 0) : UInt8 := xs.foldl (fun a b => a + b) 7
 
 def accepted (x : UInt8) : UInt8 := x
 

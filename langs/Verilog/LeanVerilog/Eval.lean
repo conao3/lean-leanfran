@@ -35,8 +35,10 @@ def isWrapper (type : Name) : Bool :=
 /-- Why a constant has no hardware translation although it may have a value. -/
 def excluded? (name : Name) : Option String :=
   let uses (reason : String) := some s!"uses `{privateToUserName name}`, but {reason}"
+  if name == ``Vector.instGetElemNatLt then none else
   match (privateToUserName name).getRoot.toString with
-  | "Array" | "ByteArray" | "FloatArray" | "Vector" | "Subarray" => uses "the length of the value is dynamic"
+  | "Array" | "ByteArray" | "FloatArray" | "Subarray" => uses "the length of the value is dynamic"
+  | "Vector" => uses "this Vector operation has no hardware translation"
   | "String" | "Substring" | "Char" => uses "text has no hardware translation"
   | "Float" | "Float32" => uses "floating point has no hardware translation"
   | "IO" | "ST" | "EST" | "EIO" | "BaseIO" => uses "`IO` has side effects"
@@ -274,6 +276,53 @@ private def primitive? (force : Force) (name : Name) : Option Operation :=
   | ``instDecidableLeBitVec => bitVecOperation? force "ule"
   | _ => none
 
+/-- Elements have the same representation as the fields of a single constructor. -/
+private def vector (xs : Array Value) : Eval Value := do
+  return .data #[(← high, 0, xs)]
+
+private def elements (force : Force) (xs : Value) : Eval (Array Value) := do
+  let .data #[(_, 0, fields)] ← force xs | reject "expected a vector"
+  return fields
+
+/-- Delay a callback in the evaluator so unused elements stay lazy. -/
+private def applyLater (f x : Value) (y? : Option Value := none) : Eval Value := do
+  let app := mkApp (mkBVar 0) (mkBVar 1)
+  let expr := if y?.isSome then mkApp app (mkBVar 2) else app
+  Leanfran.Synth.Eval.delay expr (f :: x :: y?.toList)
+
+/-- Split the index range in half at each multiplexer. -/
+private partial def selectElement (xs : Array Value) (index : Node) (first stop : Nat) : Eval Value := do
+  if first >= stop then return .erased
+  if first + 1 == stop then return xs[first]!
+  let mid := (first + stop) / 2
+  let left ← Build.ult index (← Build.nat mid)
+  Leanfran.Synth.Eval.muxLater left (← selectElement xs index first mid) (← selectElement xs index mid stop)
+
+private def vectorOperation? (force : Force) : Name → Option (Nat × (Array Value → Eval Value))
+  | ``Vector.ofFn => some (3, fun args => do
+    let n ← constantNumber force args[0]! "the length of Vector"
+    if n > maxNodes then reject s!"Vector exceeds {maxNodes} elements"
+    vector (← (Array.range n).mapM fun i => do applyLater args[2]! (.num (← Build.nat i))))
+  | ``Vector.map => some (5, fun args => do
+    vector (← (← elements force args[4]!).mapM fun x => applyLater args[3]! x))
+  | ``Vector.foldl => some (6, fun args => do
+    let mut acc := args[4]!
+    for x in ← elements force args[5]! do
+      acc ← force (← applyLater args[3]! acc x)
+    return acc)
+  | ``Vector.get => some (4, fun args => do
+    let xs ← elements force args[2]!
+    let index ← number force args[3]!
+    if let some i ← Build.const? index then return xs[i]?.getD .erased
+    selectElement xs index 0 xs.size)
+  | ``Vector.set => some (6, fun args => do
+    let xs ← elements force args[2]!
+    let index ← number force args[3]!
+    if let some i ← Build.const? index then return ← vector (xs.setIfInBounds i args[4]!)
+    vector (← xs.zipIdx.mapM fun (x, i) => do
+      Leanfran.Synth.Eval.muxLater (← Build.eq index (← Build.nat i)) args[4]! x))
+  | _ => none
+
 instance : Leanfran.Synth.Target Node Netlist where
   countCalls := false
   literal
@@ -287,16 +336,24 @@ instance : Leanfran.Synth.Target Node Netlist where
   branch := branchScalar
   construct
   excluded?
-  operation force name _ := (primitive? force name).map fun (arity, op) =>
-    (arity, fun args => .num <$> op args)
+  operation force name _ := vectorOperation? force name <|>
+    (primitive? force name).map fun (arity, op) => (arity, fun args => .num <$> op args)
 
 def library : CoreM Leanfran.Synth.Library :=
-  Leanfran.Synth.Audit.library "hardware" fun name _ => (primitive? pure name).isSome
+  Leanfran.Synth.Audit.library "hardware" (isOpaque := fun name => name == ``Vector) fun name _ =>
+    (primitive? pure name).isSome || (vectorOperation? pure name).isSome
 
 /-- The value of the input ports of a type; `name` starts their names. -/
 partial def input (name : String) : HwType → Build Value
   | .bits width => leaf width
   | .enum count => leaf (enumWidth count)
+  | .fin bound => do
+    let width := enumWidth bound
+    if bound == 2 ^ width then return ← leaf width
+    -- The largest input is below twice the bound, so one subtraction suffices.
+    let x ← Build.node (.input name) width
+    let n ← Build.const width bound
+    return .num (← Build.mux (← Build.ult x n) x (← Build.sub x n))
   | .sum tag ctors => do
     let last := ctors.size - 1
     let tagNode ← Build.node (.input (name ++ tag)) (enumWidth ctors.size)
@@ -320,7 +377,7 @@ where
 partial def output (type : HwType) (value : Value) : Eval (Array Node) := do
   match type with
   | .bits width => leaf width
-  | .enum count => leaf (enumWidth count)
+  | .fin count | .enum count => leaf (enumWidth count)
   | .struct fields => match ← force value with
     | .erased => zeros type
     | value => fields.zipIdx.flatMapM fun ((_, type), i) => do output type (← project .anonymous i value)

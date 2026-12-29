@@ -31,11 +31,12 @@ def generate (job : Module.Job Options) : CoreM Module.Summary := do
   let roots ← if job.roots.isEmpty && sequential.isEmpty then publicDefinitions job.module else pure job.roots
   if roots.isEmpty && sequential.isEmpty then
     return .failure job.module Cli.Exit.content "the module has no public definitions"
+  let library ← Eval.library
   let mut modules : Array VerilogModule := #[]
   let mut errors := #[]
   let steps := (sequential.zip job.data.init).map fun (step, init) => (step, some init)
   for (root, init?) in roots.map (fun root => (root, none)) ++ steps do
-    match ← generateModule (job.namespace?.getD job.module) root init? job.data.allowDividers with
+    match ← generateModule library (job.namespace?.getD job.module) root init? job.data.allowDividers with
     | .error reason => errors := errors.push s!"{root}: {reason}"
     | .ok m =>
       if let some other := modules.find? fun other => other.name == m.name then

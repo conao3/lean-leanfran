@@ -51,7 +51,9 @@ rejected text 'the type `String` is not synthesizable: text has no hardware tran
 rejected letter 'the type `Char` is not synthesizable: text has no hardware translation'
 rejected list 'the type `List UInt8` is not synthesizable: its length is dynamic'
 rejected array 'the type `Array UInt8` is not synthesizable: its length is dynamic'
-rejected vector 'the type `Vector UInt8 4` is not synthesizable: its length is dynamic'
+rejected largeVector 'Vector exceeds 200000 ports or elements'
+rejected emptyFin 'Fin needs a bound'
+rejected largeFin 'Fin needs a bound'
 rejected bytes 'the type `ByteArray` is not synthesizable: its length is dynamic'
 rejected float 'the type `Float` is not synthesizable: floating point has no hardware translation'
 rejected word 'the type `USize` is not synthesizable: its width depends on the platform'
@@ -84,7 +86,7 @@ rejected panics 'may panic'
 rejected callsHost 'uses `Rejected.host`, but it is an `extern` function'
 rejected noCode 'uses the axiom `Classical.choice`'
 rejected hole '`Rejected.hole` depends on `sorry`'
-rejected proofHole '`Rejected.proofHole` depends on `sorry`'
+start proofHole '`Rejected.proofHole` depends on `sorry`' --roots Rejected.accepted Rejected.proofHole
 rejected initialized 'uses `Rejected.seed`, which `IO` initializes'
 rejected fieldClash 'two ports have the name `x_a_b`'
 rejected paramClash 'two ports have the name `x_b`'
@@ -97,7 +99,7 @@ rejected divideVector 'divides by a variable of 17 bits'
 rejected divideNatural 'divides by a variable of 32 bits'
 rejected implemented '`implemented_by` replaces it'
 rejected external 'it is an `extern` function'
-rejected unused 'it is an `extern` function'
+start unused 'it is an `extern` function' --roots Rejected.accepted Rejected.unused
 rejected simplified 'a `csimp` lemma replaces it'
 rejected scopedSource 'a `csimp` lemma replaces it'
 rejected localCall 'may replace it in compiled code as a `csimp` lemma'
@@ -106,7 +108,8 @@ rejected twin 'hand-written _unsafe_rec'
 rejected proofData 'proposition with data fields'
 rejected unusedProof 'proposition with data fields'
 clocked stepInit externalInit 'it is an `extern` function'
-clocked stepUnusedInit unusedInit 'it is an `extern` function'
+start stepUnusedInit 'it is an `extern` function' --roots Rejected.accepted \
+    --sequential Rejected.step Rejected.stepUnusedInit --init Rejected.start Rejected.unusedInit
 clocked stepUnused start '`implemented_by` replaces it'
 clocked replacedStep start '`implemented_by` replaces it'
 rejected missing 'unknown definition'
@@ -119,7 +122,7 @@ clocked stepHost variableStart 'uses `Rejected.host`, but it is an `extern` func
 clocked stepMissing missing 'unknown initial state `Rejected.missing`'
 wait
 
-run test-out/reject/accepted --roots Rejected.accepted Rejected.recursiveTag
+run test-out/reject/accepted --roots Rejected.accepted Rejected.recursiveTag Rejected.firstLane Rejected.emptyFold
 [[ $(< test-out/reject/accepted/status) == 0 && ! -s test-out/reject/accepted/err && -s test-out/reject/accepted/out.v ]] ||
     fail "accepted: expected a file and status 0"
 run test-out/reject/dividers --roots Rejected.divide32 Rejected.remainder64 Rejected.divideVector --allow-comb-div
