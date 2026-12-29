@@ -20,7 +20,15 @@
       "leanfran/runtime": ["./src/runtime/index.ts"],
       "leanfran/schema": ["./src/schema/index.ts"],
       "leanfran/oracle": ["./src/oracle/index.ts"],
-      "leanfran/verify": ["./src/verify/index.ts"]
+      "leanfran/verify": ["./src/verify/index.ts"],
+      "leanfran/unplugin": ["./src/unplugin.ts"],
+      "leanfran/vite": ["./src/unplugin/vite.ts"],
+      "leanfran/rolldown": ["./src/unplugin/rolldown.ts"],
+      "leanfran/rollup": ["./src/unplugin/rollup.ts"],
+      "leanfran/webpack": ["./src/unplugin/webpack.ts"],
+      "leanfran/rspack": ["./src/unplugin/rspack.ts"],
+      "leanfran/esbuild": ["./src/unplugin/esbuild.ts"],
+      "leanfran/bun": ["./src/unplugin/bun.ts"]
     }
   },
   "include": ["src", "test", "test-out", "samples", "scripts", "vite.config.ts"]

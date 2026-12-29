@@ -1,217 +1,27 @@
 import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { basename, delimiter, dirname, join, resolve } from "node:path"
-import { EXIT_OK, EXIT_USAGE, resolveCompiler } from "./bootstrap.ts"
+import { dirname, join, resolve } from "node:path"
+import { EXIT_OK, EXIT_USAGE } from "./bootstrap.ts"
+import {
+  compilerCommand,
+  computeMappings,
+  type Diagnostic,
+  generateArgs,
+  lakePaths,
+  leanEnv,
+  moduleNameOf,
+  parseLeanDiagnostics,
+  record,
+  type Span,
+} from "./lean-source.ts"
 
-type Span = [number, number, number, number, 0 | 2, number]
-interface Diagnostic {
-  start: number
-  length: number
-  code: number
-  messageText: string
-}
 interface Transform {
   text: string
   extension: ".ts"
   mappings: Span[]
   diagnostics: Diagnostic[]
-}
-
-function record(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object" ? Object.fromEntries(Object.entries(value)) : {}
-}
-
-export function lineColToUtf16(text: string, line: number, column: number): number {
-  let offset = 0
-  for (let i = 1; i < line; i++) {
-    const newline = text.indexOf("\n", offset)
-    if (newline < 0) return text.length
-    offset = newline + 1
-  }
-  while (column-- > 0 && offset < text.length && text[offset] !== "\r" && text[offset] !== "\n") {
-    offset += (text.codePointAt(offset) ?? 0) > 0xffff ? 2 : 1
-  }
-  return offset
-}
-
-export function parseLeanDiagnostics(stdout: string, content: string): Diagnostic[] {
-  function position(value: unknown): number {
-    const { line, column } = record(value)
-    return lineColToUtf16(
-      content,
-      typeof line === "number" ? line : 1,
-      typeof column === "number" ? column : 0,
-    )
-  }
-  const diagnostics: Diagnostic[] = []
-  for (const line of stdout.split("\n")) {
-    let message: unknown
-    try {
-      message = JSON.parse(line)
-    } catch {
-      continue
-    }
-    const { severity, pos, endPos, data } = record(message)
-    // TS 7.1 treats every mapper diagnostic as an error, even with category 0.
-    if (severity !== "error") continue
-    const start = position(pos)
-    diagnostics.push({
-      start,
-      length: endPos ? Math.max(0, position(endPos) - start) : 0,
-      code: 101,
-      messageText: typeof data === "string" ? data : "Lean error",
-    })
-  }
-  return diagnostics
-}
-
-// Preserve UTF-16 offsets, including both halves of any surrogate pair in a comment.
-function maskComments(source: string): string {
-  const chars = source.split("")
-  let depth = 0
-  let quoted = false
-  let line = false
-  for (let i = 0; i < source.length; i++) {
-    const ch = source[i]
-    if (ch === "\n") {
-      line = false
-      continue
-    }
-    if (line) chars[i] = " "
-    else if (quoted) {
-      chars[i] = " "
-      if (ch === "\\") i++
-      else if (ch === '"') quoted = false
-    } else if (source.startsWith("/-", i) || (depth && source.startsWith("-/", i))) {
-      depth += ch === "/" ? 1 : -1
-      chars[i] = chars[i + 1] = " "
-      i++
-    } else if (depth) chars[i] = " "
-    else if (source.startsWith("--", i)) {
-      line = true
-      chars[i] = " "
-    } else if (ch === '"') {
-      quoted = true
-      chars[i] = " "
-    }
-  }
-  return chars.join("")
-}
-
-interface Declaration {
-  full: string
-  short: string
-  start: number
-  kind: string
-}
-
-function declarations(source: string): Declaration[] {
-  const scopes: string[] = []
-  const result: Declaration[] = []
-  const command =
-    /^[ \t]*(?:@\[[^\n]*?\]\s*)?(?:(?:public|protected|noncomputable|partial|unsafe)\s+)*(namespace|section|mutual|end|def|opaque|abbrev|structure|inductive)\b(?:[ \t]+([\p{L}\p{N}_'.!?]+))?/gmu
-  for (const match of maskComments(source).matchAll(command)) {
-    const [, kind, name] = match
-    if (kind === "end") scopes.pop()
-    else if (kind === "namespace" || kind === "section" || kind === "mutual")
-      scopes.push(kind === "namespace" ? (name ?? "") : "")
-    else if (kind && name) {
-      const short = name.slice(name.lastIndexOf(".") + 1)
-      const full = [...scopes, name].filter(Boolean).join(".")
-      result.push({ full, short, kind, start: match.index + match[0].length - short.length })
-    }
-  }
-  return result
-}
-
-export function computeMappings(virtual: string, original: string, summary?: unknown): Span[] {
-  const data = record(record(Array.isArray(summary) ? summary[0] : summary).data)
-  const names = new Map<string, string>()
-  for (const pairs of [data.public, data.types]) {
-    if (!Array.isArray(pairs)) continue
-    for (const pair of pairs) {
-      const { lean, name } = record(pair)
-      if (typeof name === "string" && typeof lean === "string") names.set(name, lean)
-    }
-  }
-  const raw = process.env.LEANFRAN_CONTENT_MAPPER_FEATURES
-  const features = raw && /^\d+$/.test(raw) && Number(raw) <= 1048575 ? Number(raw) : 9
-  const decls = declarations(original)
-  const spans: Span[] = []
-  // Nested functions are exported as namespace properties such as "readonly f: typeof A$f".
-  const exports =
-    /^(export (function|type|interface|const) |[ \t]+readonly )([\w$]+)(?:: typeof ([\w$]+))?/gm
-  for (const match of virtual.matchAll(exports)) {
-    const [, prefix, kind, name, target] = match
-    if (!name || !prefix) continue
-    const lean = names.get(target?.replaceAll("$", ".") ?? name)
-    if (!kind && (!target || !lean)) continue
-    const candidates = decls.filter((d) => {
-      if (lean ? d.full !== lean : d.short !== name) return false
-      if (kind === "const" || d.kind === "abbrev") return true
-      return (!kind || kind === "function") === (d.kind === "def" || d.kind === "opaque")
-    })
-    const decl = candidates[0]
-    if (decl && candidates.length === 1)
-      spans.push([
-        match.index + prefix.length,
-        name.length,
-        decl.start,
-        decl.short.length,
-        name === decl.short ? 0 : 2,
-        features,
-      ])
-  }
-  return spans
-}
-
-function lakePaths(root: string): string[] {
-  const lake = join(root, ".lake")
-  const packages = join(lake, "packages")
-  const paths = [join(lake, "build/lib/lean")]
-  if (existsSync(packages)) {
-    for (const name of readdirSync(packages)) {
-      paths.push(
-        join(packages, name, ".lake/build/lib/lean"),
-        join(packages, name, "build/lib/lean"),
-      )
-    }
-  }
-  return paths.filter((path) => existsSync(path))
-}
-
-let libdir: string | undefined
-function leanLib(lean: string): string {
-  if (process.env.LEAN_LIB) return process.env.LEAN_LIB
-  if (libdir) return libdir
-  const result = spawnSync(lean, ["--print-libdir"], { encoding: "utf8" })
-  if (result.status !== 0 || !result.stdout.trim()) {
-    throw new Error(
-      `Cannot find Lean's library. Set LEAN_BIN or LEAN_LIB. ${result.error?.message ?? result.stderr}`,
-    )
-  }
-  libdir = result.stdout.trim()
-  return libdir
-}
-
-async function compiler(selfArgv1?: string): Promise<[string, ...string[]]> {
-  const override = process.env.LEANFRAN_CMD
-  if (override) {
-    let cmd: unknown
-    try {
-      cmd = JSON.parse(override)
-    } catch {
-      cmd = null
-    }
-    if (!Array.isArray(cmd) || !cmd[0] || !cmd.every((arg) => typeof arg === "string")) {
-      throw new Error("Set LEANFRAN_CMD to a JSON array of command and arguments")
-    }
-    return [cmd[0], ...cmd.slice(1)]
-  }
-  const path = await resolveCompiler({ allowDownload: false, selfArgv1 })
-  return [resolve(path)]
 }
 
 function empty(diagnostics: Diagnostic[]): Transform {
@@ -228,19 +38,12 @@ async function transformLean(
   paths: string[],
   selfArgv1?: string,
 ): Promise<Transform> {
-  const mod =
-    basename(fileName, ".lean")
-      .replace(/[^\p{L}\p{N}_]/gu, "_")
-      .replace(/^(?=\d)/, "_") || "Main"
+  const mod = moduleNameOf(fileName)
   const lean = process.env.LEAN_BIN || "lean"
-  const lib = leanLib(lean)
   const tmp = mkdtempSync(join(tmpdir(), "leanfran-mapper-"))
   try {
     const search = [tmp, ...paths]
-    const env = {
-      ...process.env,
-      LEAN_PATH: [...search, lib, process.env.LEAN_PATH].filter(Boolean).join(delimiter),
-    }
+    const env = leanEnv(lean, search)
     const options = { cwd: tmp, env, encoding: "utf8" as const, maxBuffer: 16 * 1024 * 1024 }
     const source = join(tmp, mod + ".lean")
     writeFileSync(source, content)
@@ -253,26 +56,9 @@ async function transformLean(
         `Lean failed: ${result.stderr || result.stdout || result.signal || result.status}`,
       )
 
-    const [cmd, ...prefix] = await compiler(selfArgv1)
+    const [cmd, ...prefix] = await compilerCommand({ allowDownload: false, selfArgv1 })
     const out = join(tmp, mod + ".ts")
-    const gen = spawnSync(
-      cmd,
-      [
-        ...prefix,
-        "--lang",
-        "typescript",
-        "module",
-        "generate",
-        "--module-name",
-        mod,
-        ...search.flatMap((path) => ["--search-path", path]),
-        "--output-file",
-        out,
-        "--output",
-        "json",
-      ],
-      options,
-    )
+    const gen = spawnSync(cmd, [...prefix, ...generateArgs(mod, search, out)], options)
     if (gen.status !== 0)
       return failure(
         `leanfran generation failed: ${gen.error?.message ?? (gen.stderr || gen.stdout || gen.signal || gen.status)}`,

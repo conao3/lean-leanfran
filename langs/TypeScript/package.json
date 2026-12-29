@@ -19,7 +19,9 @@
     "zod",
     "property-based-testing",
     "content-mapper",
-    "mcp"
+    "mcp",
+    "unplugin",
+    "vite-plugin"
   ],
   "type": "module",
   "bin": {
@@ -68,6 +70,38 @@
     "./verify": {
       "types": "./dist/verify.d.ts",
       "import": "./dist/verify.js"
+    },
+    "./unplugin": {
+      "types": "./dist/unplugin.d.ts",
+      "import": "./dist/unplugin.js"
+    },
+    "./vite": {
+      "types": "./dist/vite.d.ts",
+      "import": "./dist/vite.js"
+    },
+    "./rolldown": {
+      "types": "./dist/rolldown.d.ts",
+      "import": "./dist/rolldown.js"
+    },
+    "./rollup": {
+      "types": "./dist/rollup.d.ts",
+      "import": "./dist/rollup.js"
+    },
+    "./webpack": {
+      "types": "./dist/webpack.d.ts",
+      "import": "./dist/webpack.js"
+    },
+    "./rspack": {
+      "types": "./dist/rspack.d.ts",
+      "import": "./dist/rspack.js"
+    },
+    "./esbuild": {
+      "types": "./dist/esbuild.d.ts",
+      "import": "./dist/esbuild.js"
+    },
+    "./bun": {
+      "types": "./dist/bun.d.ts",
+      "import": "./dist/bun.js"
     }
   },
   "files": [
@@ -81,15 +115,20 @@
     "@valibot/to-json-schema": "1.8.1",
     "arktype": "3.0.11",
     "hono": "5.0.6",
+    "unplugin": "3.8.0",
     "valibot": "1.6.0",
     "vite-plus": "1.12.0",
     "zod": "4.6.7"
   },
   "peerDependencies": {
-    "fast-check": "^4.10.2"
+    "fast-check": "^4.10.2",
+    "unplugin": "^3.8.0"
   },
   "peerDependenciesMeta": {
     "fast-check": {
+      "optional": true
+    },
+    "unplugin": {
       "optional": true
     }
   },

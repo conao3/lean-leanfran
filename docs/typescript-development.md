@@ -23,6 +23,16 @@ Paths in this guide are relative to `langs/TypeScript/`. See the [backend README
   and maps virtual exports and Lean errors to UTF-16 source positions.
   `test/content-mapper.test.ts` covers mappings, diagnostics, the project cache
   and the CLI protocol.
+- `src/lean-source.ts`: the diagnostics, the declaration mappings, the compiler
+  command and the search paths that the Content Mapper and the bundler plugin share.
+- `src/unplugin.ts`: `leanfran/unplugin`, the hooks of the bundler plugin.
+  `src/unplugin/` holds the entry of each bundler (`vite.ts`, `rolldown.ts`,
+  `rollup.ts`, `webpack.ts`, `rspack.ts`, `esbuild.ts`, `bun.ts`), the Lake and Lean
+  runs and the cache (`compile.ts`), the conversion of the generated TypeScript to
+  JavaScript with the same positions (`erase.ts`), the source map (`source-map.ts`),
+  the declaration files (`dts.ts`), the file patterns (`filter.ts`) and the public
+  types (`types.ts`), which import neither `unplugin` nor a bundler.
+  `test/unplugin.test.ts` covers them.
 - `src/verify/`: `leanfran/verify` (`model`, `checkModel`, `checkModule`), the translation of TypeScript functions to Lean (`translate.ts`) the `model(...)` functions of `scan` and the `translate` command (`check.ts`) and the shrinking of failing arguments (`shrink.ts`; fast-check takes an argument that `requires` discards for one that passes, and stops there); `src/lean/LeanTsLib/Ts.lean`: the meaning of the TypeScript operations; `src/schema/arbitrary.ts`: fast-check arbitraries of the descriptors.
 - `src/index.ts`, `src/embed.ts`: `lean(...)`, `LeanBlockStale` and the block keys;
   `src/scan.ts`, `src/project.ts`, `src/cli.ts`: the commands `scan` and `translate` that the

@@ -53,7 +53,7 @@ test("built oracle and verify work together under node:test", async () => {
   )
 })
 
-test("pnpm pack exports a standalone oracle without loading fast-check", () => {
+test("pnpm pack exports a standalone oracle without loading its optional peers", () => {
   const root = fileURLToPath(new URL("..", import.meta.url))
   const output = join(root, "test-out")
   mkdirSync(output, { recursive: true })
@@ -67,8 +67,10 @@ test("pnpm pack exports a standalone oracle without loading fast-check", () => {
     mkdirSync(pkg, { recursive: true })
     execFileSync("tar", ["-xzf", join(dir, files[0]), "-C", pkg, "--strip-components=1"])
     symlinkSync(join(root, "node_modules", "oxc-parser"), join(modules, "oxc-parser"), "dir")
-    for (const name of ["oracle", "verify"])
-      assert.ok(existsSync(join(pkg, "dist", `${name}.d.ts`)))
+    const bundlers = ["vite", "rolldown", "rollup", "webpack", "rspack", "esbuild", "bun"]
+    for (const name of ["oracle", "verify", "unplugin", ...bundlers])
+      for (const extension of ["js", "d.ts"])
+        assert.ok(existsSync(join(pkg, "dist", `${name}.${extension}`)), `${name}.${extension}`)
     cpSync(join(root, "samples", "inventory", "src", "_lean"), join(dir, "src", "_lean"), {
       recursive: true,
     })
@@ -80,9 +82,12 @@ test("pnpm pack exports a standalone oracle without loading fast-check", () => {
       import assert from "node:assert/strict"
       import { registerHooks } from "node:module"
       registerHooks({ resolve(specifier, context, next) {
-        if (specifier === "fast-check") throw new Error("fast-check must remain optional")
+        if (/^(?:fast-check|unplugin)(?:\\/|$)/.test(specifier))
+          throw new Error(specifier + " must remain optional")
         return next(specifier, context)
       } })
+      for (const name of ["leanfran", "leanfran/runtime", "leanfran/schema"]) await import(name)
+      await assert.rejects(import("leanfran/vite"), /unplugin must remain optional/)
       const { checkOracle } = await import("leanfran/oracle")
       const { independentSpec } = await import("leanfran/verify")
       const { discard, spec, total } = await import("./src/stock.ts")

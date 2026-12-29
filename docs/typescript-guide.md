@@ -98,10 +98,62 @@ source locations as `Lean101`. TypeScript 7.1.2 treats all mapper diagnostics
 as errors, so check warnings such as `by sorry` in Lean itself.
 
 The mapper supplies virtual TypeScript for checking. TypeScript rewrites
-`./Domain.lean` to `./Domain.js` but does not build that file. Run
+`./Domain.lean` to `./Domain.js` but does not build that file. In a project with
+a bundler, `leanfran/vite` or another entry of the
+[bundler plugin](#bundler-plugin-unplugin) compiles the import. Otherwise, run
 `leanfran generate` for configured modules (or `leanfran --lang typescript sync`
 for embedded blocks), then compile the generated TypeScript and place the
 JavaScript at the rewritten import path. Rebuild it after Lean changes.
+
+### Bundler plugin (unplugin)
+
+The bundler plugin compiles imports of `.lean` files to JavaScript with source
+maps. Install its optional peer dependency and add the entry of your bundler:
+
+```sh
+pnpm add -D unplugin
+```
+
+```ts
+// vite.config.ts
+import leanfran from "leanfran/vite"
+import { defineConfig } from "vite"
+
+export default defineConfig({ plugins: [leanfran()] })
+```
+
+The entries are `leanfran/vite`, `leanfran/rolldown`, `leanfran/rollup`,
+`leanfran/webpack`, `leanfran/rspack`, `leanfran/esbuild` and `leanfran/bun`.
+`leanfran/unplugin` exports all of these factories. The build needs `lean` on
+PATH and the compiler, as for the Content Mapper.
+
+A file below a `lakefile.toml` or `lakefile.lean` also needs `lake`. The plugin
+runs `lake setup-file`, which builds the imported modules, and compiles the file
+with the target's `leanOptions` and `moreServerOptions`. In watch mode, a change
+to an imported module of the workspace or to the Lake configuration rebuilds the
+modules that depend on it. Lean compiles a file outside a Lake target on its
+own. Lean errors stop the build at their source location, and Lean warnings and
+skipped polymorphic definitions are warnings of the bundler (or errors when
+named in `roots`). Imports with the queries `?raw` and `?url` stay with the
+bundler.
+
+| Option               | Default                | Meaning                                                                                             |
+| -------------------- | ---------------------- | --------------------------------------------------------------------------------------------------- |
+| `include`, `exclude` | all `.lean` files      | Absolute paths, globs relative to the working directory or regular expressions                      |
+| `roots`              | the public definitions | The definitions to export                                                                           |
+| `namespace`          | the module name        | The namespace that the exported names leave out                                                     |
+| `runtimePath`        | `"leanfran/runtime"`   | The module specifier of the runtime                                                                 |
+| `tagKey`             | `"ctor"`               | The discriminant of the inductive types                                                             |
+| `option`             | `"null"`               | `"null"` or `"undefined"`, the value of `none`                                                      |
+| `dts`                | `false`                | Write `Domain.d.lean.ts` next to `Domain.lean`                                                      |
+| `cache`              | `true`                 | Keep results in memory. A directory path also keeps them on disk, and `false` compiles on each load |
+| `allowDownload`      | `false`                | Download the compiler of this release when it is missing                                            |
+
+For type checkers without Content Mappers, such as `vp lint --type-check`, or
+when `tagKey` or `option` differs from the Content Mapper's defaults (`"ctor"`
+and `"null"`), set `dts: true` in the plugin and `"allowArbitraryExtensions": true`
+in `compilerOptions`. The plugin writes the declaration files during a build and
+leaves a file with the same content as it is.
 
 ## Lean blocks
 

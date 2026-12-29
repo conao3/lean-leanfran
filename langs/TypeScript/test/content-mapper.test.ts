@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, expect, test, vi } from "vite-plus/test"
 import { EXIT_OK, EXIT_USAGE, runBin } from "../src/bootstrap.ts"
-import { computeMappings, lineColToUtf16, parseLeanDiagnostics } from "../src/content-mapper.ts"
+import { computeMappings, lineColToUtf16, parseLeanDiagnostics } from "../src/lean-source.ts"
 
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -154,6 +154,7 @@ cp "$4" "$3"
       `import fs from "node:fs"
 const args=process.argv
 if (!args.includes(process.env.DEP) || !args.includes("json")) process.exit(2)
+if (args.filter((arg) => arg === "--search-path").length !== 1) process.exit(2)
 if (fs.readFileSync("Domain.olean","utf8").includes("fail")) {console.error("cannot generate");process.exit(1)}
 fs.writeFileSync(args[args.indexOf("--output-file")+1],"export function f() {}")
 console.log(JSON.stringify([{data:{public:[{lean:"f",name:"f"}]}}]))
