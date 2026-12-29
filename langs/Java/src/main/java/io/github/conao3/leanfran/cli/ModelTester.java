@@ -114,6 +114,7 @@ public final class ModelTester {
                 }
                 if (!hosts.containsKey(id)) throw new IOException("missing @Model method " + id);
             }
+            if (hosts.isEmpty()) throw new IOException("no @Model methods found");
             boolean passed = true;
             for (var entry : hosts.entrySet()) {
                 try {
@@ -221,8 +222,8 @@ public final class ModelTester {
             }
             Failure failure = check(host, values);
             if (failure == DISCARD) {
-                if (++discarded >= 100L * runs) {
-                    System.err.println(id + " [requires]: too many discards (" + discarded + ")");
+                if (++discarded > 100L * runs) {
+                    System.err.println(id + " [requires]: too many discarded inputs (seed " + seed + ", run " + accepted + ")");
                     return false;
                 }
                 continue;

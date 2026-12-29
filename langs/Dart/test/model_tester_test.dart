@@ -170,6 +170,44 @@ ordered [z_last]: zLast does not hold (seed 1, run 0)
     check('$name=$text', found, 'leanfran: $name is not a valid number: $text');
   }
 
+  check('empty suite', run((t) => t.all([])).passed, false);
+  check(
+    'missing comparison',
+    run((t) => t.check('f', ints, (_) => 0)).passed,
+    false,
+  );
+  var attempts = 0;
+  final boundary = run(
+    (t) => t.check(
+      'boundary',
+      ints,
+      (v) => v.first,
+      requires: (_) => ++attempts == 1 || attempts > 201,
+      refines: (v) => v.first,
+    ),
+    environment: {'LEANFRAN_RUNS': '2'},
+  );
+  check('exact discard limit', boundary.passed, true);
+  check('accepted inputs do not consume the limit', attempts, 202);
+
+  var calls = 0;
+  final large = run(
+    (t) => t.check(
+      'large',
+      ints,
+      (v) => 0,
+      requires: (_) => ++calls > 1,
+      refines: (_) => 1,
+    ),
+    environment: {'LEANFRAN_RUNS': '2147483647', 'LEANFRAN_SEED': '9'},
+  );
+  check(
+    'wide discard limit',
+    large.lines.first,
+    'large [refines]: mismatch (seed 9, run 0)',
+  );
+  check('shrinking keeps the original run', large.lines[1], '  input: x=0');
+
   var evaluations = 0;
   final discarded = run(
     (t) => t.check(
@@ -180,10 +218,11 @@ ordered [z_last]: zLast does not hold (seed 1, run 0)
         evaluations++;
         return false;
       },
+      refines: (_) => 0,
     ),
     environment: {'LEANFRAN_RUNS': '3', 'LEANFRAN_SEED': '9'},
   );
-  check('the limit of discarded inputs', evaluations, 300);
+  check('the limit of discarded inputs', evaluations, 301);
   check('discarded inputs', discarded, (
     passed: false,
     lines: ['never [requires]: too many discarded inputs (seed 9, run 0)'],
@@ -265,8 +304,15 @@ ordered [z_last]: zLast does not hold (seed 1, run 0)
   );
   check(
     'a precondition that fails',
-    run((t) => t.check('f', ints, (v) => 0, requires: (_) => throw Panic()))
-        .lines,
+    run(
+      (t) => t.check(
+        'f',
+        ints,
+        (v) => 0,
+        requires: (_) => throw Panic(),
+        refines: (_) => 0,
+      ),
+    ).lines,
     [
       'f [requires]: the spec failed (seed 1, run 0)',
       '  input: x=0',

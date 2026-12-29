@@ -76,6 +76,7 @@ final class Verify
             throw new \InvalidArgumentException("Unknown model class $class");
         }
         $reflection = new ReflectionClass($class);
+        $found = false;
         $failures = [];
         foreach ($reflection->getMethods() as $method) {
             if (
@@ -84,6 +85,7 @@ final class Verify
             ) {
                 continue;
             }
+            $found = true;
             if (!$method->isStatic()) {
                 throw new \InvalidArgumentException("$class::{$method->name}: expected a static model method");
             }
@@ -94,6 +96,9 @@ final class Verify
             } catch (RuntimeException $error) {
                 $failures[] = $error;
             }
+        }
+        if (!$found) {
+            throw new \InvalidArgumentException("$class: no declared model methods");
         }
         if (count($failures) === 1) {
             throw $failures[0];

@@ -9,6 +9,7 @@ using System.Reflection.Emit;
 using System.Text;
 using System.Threading;
 using Leanfran;
+using Leanfran.Testing;
 using Api = Example.Boundaries;
 
 /// <summary>A user can derive a record through the protected copy constructor of the base.</summary>
@@ -311,8 +312,33 @@ internal static class BoundaryTests
         Check(count > 200, "opcodes");
     }
 
+    private sealed class Expected
+    {
+        public override string ToString() => "failed: OverflowException: bad";
+    }
+
+    private static void ModelChecks()
+    {
+        string? saved = Environment.GetEnvironmentVariable("LEANFRAN_RUNS");
+        try
+        {
+            Environment.SetEnvironmentVariable("LEANFRAN_RUNS", "2");
+            int attempts = 0;
+            Check(ModelTester.Check("boundary", [], _ => 1, _ => ++attempts is 1 or > 201, _ => 1, []), "discard limit");
+            Check(attempts == 202, "accepted inputs consumed the discard limit");
+            Check(!ModelTester.Check("empty", [], _ => 1, null, null, []), "missing comparison");
+            Check(!ModelTester.Check("throws", [], _ => throw new OverflowException("bad"), null, _ => new Expected(), []),
+                "an exception matched the expected text");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("LEANFRAN_RUNS", saved);
+        }
+    }
+
     private static int Main(string[] args)
     {
+        ModelChecks();
         Console.OutputEncoding = new UTF8Encoding(false, throwOnInvalidBytes: true);
         Exception? error = null;
         // The stack of the main thread depends on the system.

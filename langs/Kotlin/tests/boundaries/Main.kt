@@ -6,6 +6,7 @@ import io.github.conao3.leanfran.kotlin.LeanIOException
 import io.github.conao3.leanfran.kotlin.LeanSome
 import io.github.conao3.leanfran.kotlin.Leanfran
 import io.github.conao3.leanfran.kotlin.ValidationException
+import io.github.conao3.leanfran.kotlin.testing.ModelTester
 import java.math.BigInteger
 import java.nio.file.Files
 import java.nio.file.Path
@@ -439,7 +440,22 @@ private fun schemas() {
     }
 }
 
+private fun modelChecks() {
+    val runs = System.getenv("LEANFRAN_RUNS").orEmpty().ifEmpty { "200" }.toInt()
+    var attempts = 0L
+    val boundary = { _: Array<Any?> -> ++attempts > 100L * runs }
+    check(ModelTester.check("boundary", emptyArray(), { 1 }, boundary, { 1 }))
+    check(attempts == 101L * runs)
+    check(!ModelTester.check("empty", emptyArray(), { 1 }, null, null))
+    val expected =
+        object {
+            override fun toString(): String = "failed: IllegalStateException: bad"
+        }
+    check(!ModelTester.check("throws", emptyArray(), { error("bad") }, null, { expected }))
+}
+
 fun main(args: Array<String>) {
+    modelChecks()
     characters()
     options()
     constructors()

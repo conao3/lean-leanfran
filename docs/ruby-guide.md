@@ -181,7 +181,7 @@ After `sync`, run this from the project root.
 LEANFRAN_RUNS=500 LEANFRAN_SEED=1 ruby -r ./main.rb -e 'abort unless Pricing.check_model(:clamp)'
 ```
 
-The tester runs Ruby code, including methods that cannot be translated. Use only trusted projects. It tries boundary values and defaults to 200 accepted cases per method with seed 1. Failed preconditions discard inputs, up to 100 times the requested count. Tests compare the result with the original Lean body even after replacement, then check postconditions in order. Shrinking preserves the failing label, reason and initial run number.
+With no models to check, the tester returns `false`. The tester runs Ruby code, including methods that cannot be translated. Use only trusted projects. It tries boundary values and defaults to 200 accepted cases per method with seed 1. Failed preconditions discard inputs, up to 100 times the requested count. Tests compare the result with the original Lean body even after replacement, then check postconditions in order. Shrinking preserves the failing label, reason and initial run number.
 
 ## Limits
 

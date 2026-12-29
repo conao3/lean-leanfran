@@ -92,6 +92,7 @@ public object ModelTester {
     ): Boolean {
         val runs = setting("LEANFRAN_RUNS", 200) { text -> text.toIntOrNull()?.takeIf { it > 0 } }
         val seed = setting("LEANFRAN_SEED", 1UL) { it.toULongOrNull() }
+        if (refines == null && ensures.isEmpty()) return reject(id, "expected refines or ensures")
         val random = ModelRandom(seed.toLong())
         val evaluate = { values: Array<Any?> -> test(values, host, requires, refines, ensures) }
         var run = 0
@@ -113,7 +114,7 @@ public object ModelTester {
                 System.err.println("  input: $input")
                 System.err.println("  ${last.detail}")
                 return false
-            } else if (++discarded >= 100L * runs) {
+            } else if (++discarded > 100L * runs) {
                 System.err.println(
                     "$id [requires]: too many discarded inputs (seed $seed, run $run)"
                 )
@@ -173,7 +174,7 @@ public object ModelTester {
                 failed = "failed: ${reason(e)}"
             }
             val got = failed ?: text(result)
-            if (expected != null && expected != got) {
+            if (expected != null && (failed != null || expected != got)) {
                 return Failure(label, "mismatch", "expected: $expected, got: $got")
             }
             for (ensure in ensures) {

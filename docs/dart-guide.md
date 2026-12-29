@@ -397,7 +397,7 @@ void main() {
 LEANFRAN_RUNS=500 LEANFRAN_SEED=1 dart run test/models.dart
 ```
 
-Without the variables, the settings are `LEANFRAN_RUNS=200` and `LEANFRAN_SEED=1`. The inputs include boundary values. An input that fails the precondition is discarded, and the test of a function fails after 100 discarded inputs for each requested run. The result is compared with the original Lean body, even after a replacement, and then the postconditions are checked in order. The other functions are tested also after a failure.
+Without the variables, the settings are `LEANFRAN_RUNS=200` and `LEANFRAN_SEED=1`. The inputs include boundary values. An input that fails the precondition is discarded, and the test fails when the number of discarded inputs exceeds 100 times the requested run count. The result is compared with the original Lean body, even after a replacement, and then the postconditions are checked in order. The other functions are tested also after a failure.
 
 A counterexample is made smaller without changing its label and reason. Changing `return lo` to `return hi` above prints:
 
