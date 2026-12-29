@@ -14,7 +14,7 @@ namespace LeanRust.Cli
 
 /-- Version of the generated code. Raise it when the emitted code changes; `cargo leanfran`
     checks it, and the build script of leanfran-build puts it into the cache keys. -/
-def generatorVersion : String := "8"
+def generatorVersion : String := "9"
 
 structure Options where
   runtimePath : String
@@ -97,13 +97,13 @@ def moduleGenerate : Language Data := {
 
 /-- Rust module name of a Lean module: `RomanNumerals.Basic` → `roman_numerals_basic`. -/
 def rustModName (m : Name) : String :=
-  rustIdent ("_".intercalate (m.components.map fun c => sanitize (snakeCase (componentString c))))
+  "_".intercalate (m.components.map fun c => sanitize (snakeCase (componentString c)))
 
 /-- `mod.rs` declaring the generated modules of a directory. -/
 def modRs (names : Array String) : String :=
   firstLine none ++ "\n" ++
     String.join ((names.qsort (· < ·)).toList.map fun name =>
-      s!"#[allow(dead_code, non_snake_case, non_camel_case_types, unused_imports, unused_parens, unused_qualifications, unsafe_op_in_unsafe_fn, clippy::all)]\npub mod {name};\n")
+      s!"#[allow(dead_code, non_snake_case, non_camel_case_types, unused_imports, unused_parens, unused_qualifications, unsafe_op_in_unsafe_fn, clippy::all)]\npub mod {rustIdent name};\n")
 
 def policy : Check.Policy := {library := #[`Aeneas, `Mathlib], models := #[`LeanRustGen], ok := #[`Aeneas.Std.Result.ok]}
 
@@ -116,10 +116,15 @@ def generateBackend : Leanfran.Generate.Backend := {
   constant? := none
   validateEntry := fun _ => pure ()
   defaultOutput := rustModName
-  validateOutput := fun _ => pure ()
+  validateOutput := fun m => do
+    let n := m.output
+    if n == "mod" then throw "Rust module 'mod' conflicts with mod.rs"
+    if ["", "_", "self", "Self", "super", "crate"].contains n || n.front.isDigit ||
+        !n.toList.all (fun c => c.isAlphanum || c == '_') then
+      throw s!"invalid Rust module name '{n}'"
   outputOf := fun e m => .file (e.outDir / s!"{m.output}.rs")
   ownedPaths := fun e modules => (modules.map fun m => e.outDir / s!"{m.output}.rs").push (e.outDir / "mod.rs")
-  jobPath? := fun e m => some s!"{e.path}::{m.output}"
+  jobPath? := fun e m => some s!"{e.path}::{rustIdent m.output}"
   jobFields := fun _ _ _ => []
   afterBatch := fun e modules => IO.FS.writeFile (e.outDir / "mod.rs") (modRs (modules.map (·.output))) }
 

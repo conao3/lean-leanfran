@@ -277,4 +277,36 @@ def specClosure (s : @& String) (x : UInt32) : UInt32 :=
 def specReplace (p : String × String) (x : UInt32) : String × String :=
   (p.1, toString (advance 0 (stride x)))
 
+/-- An admission decision. -/
+inductive Admission where
+  /-- An approved request. -/
+  | accepted (count : Nat) (positive : count > 0)
+  | denied
+
+/-- Preserve a validated decision. -/
+def admit (x : Admission) := x
+
+/-- A bounded byte. -/
+structure Level where
+  /-- The brightness. -/
+  brightness : UInt8
+  valid : brightness < 10
+
+def brightness (x : Level) := x
+
+def appendByte (xs : ByteArray) (b : UInt8) := xs.push b
+
+def incrementByte (b : UInt8) : BaseIO UInt8 := pure (b + 1)
+
+inductive Packet where
+  | data : ByteArray → Packet
+  | pair : UInt8 → String → Packet
+
+def packet (x : Packet) := x
+
+inductive Limit where
+  | bounded (value : Nat) (small : value < 7)
+
+def limit (x : Limit) := x
+
 end LeanRustTest.Public

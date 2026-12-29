@@ -492,6 +492,7 @@ prim_repr!(
     bool,
     char,
     String,
+    Vec<u8>,
     u8,
     u16,
     u32,

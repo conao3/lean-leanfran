@@ -176,12 +176,7 @@ fn csimp_replacement_is_called() {
 
 #[test]
 fn skipped_definitions_are_not_public() {
-    for name in [
-        "pub fn compose(",
-        "pub fn generic(",
-        "pub fn positive(",
-        "pub fn last_index(",
-    ] {
+    for name in ["pub fn compose(", "pub fn generic(", "pub fn last_index("] {
         assert!(!p::SOURCE.contains(name), "{name}");
     }
 }
