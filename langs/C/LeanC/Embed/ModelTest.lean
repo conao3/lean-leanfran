@@ -463,7 +463,11 @@ def modelTest (models : Array ModelFunction) (allBlocks : Array Block)
     "        fprintf(stderr, \"leanfran: leanfran_init failed\");\n" ++
     "        fprintf(stderr, \": %s\\n\", lf_err.message ? lf_err.message : \"unknown error\");\n" ++
     "        lf_error_clear(&lf_err);\n        return 1;\n    }\n" ++
-    "    int lf_failed = 0;\n" ++ calls ++ "    return lf_failed;\n}\n"
+    (if sources.isEmpty then
+      "    (void)lf_runs;\n    (void)lf_seed;\n" ++ calls ++
+      "    fprintf(stderr, \"No model inputs were checked.\\n\");\n    return 1;\n"
+    else
+      "    int lf_failed = 0;\n" ++ calls ++ "    return lf_failed;\n") ++ "}\n"
 
 def modelTestMake (out : FilePath) (config : Config) (sources : Array FilePath) : String :=
   let quote := fun (args : Array String) => (shellFlags args).replace "$" "$$" |>.replace "#" "\\#"

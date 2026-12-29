@@ -747,6 +747,7 @@ static inline void lf_model_shrink(lf_model_run *run, lf_model_state *next) {
                 continue;
             lf_model_state *kept = next;
             kept->accepted = found->accepted;
+            kept->rejected = found->rejected;
             next = found;
             found = run->state = kept;
             same = 0;
@@ -819,6 +820,10 @@ static inline void lf_model_forward_log(void) {
 
 static inline int lf_model_test_run(const lf_model_test *test, uint64_t cases,
                                     uint64_t runs, uint64_t seed) {
+    if (runs == 0 || runs > LF_MODEL_MAX_RUNS) {
+        fprintf(stderr, "%s: invalid run count\n", test->id);
+        return 1;
+    }
     if (lf_model_log < 0)
         lf_model_log = lf_model_temporary();
     lf_model_state *first = lf_model_state_new(test);

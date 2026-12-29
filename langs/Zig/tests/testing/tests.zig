@@ -347,6 +347,20 @@ test "postconditions run in the order of their declaration" {
     );
 }
 
+fn nonzero(_: Call, x: u8) Error!bool {
+    return x != 0;
+}
+
+test "a single discard at the limit still allows the next input" {
+    try expectReport(.{ .runs = 1, .max_discards_factor = 1 }, &.{"x"}, same, .{ .requires = nonzero, .refines = sameByte }, "");
+}
+
+test "a check needs at least one comparison" {
+    try expectReport(.{ .runs = 0 }, &.{"x"}, same, .{ .refines = sameByte }, "f [model]: runs must be positive\n");
+    try expectReport(.{}, &.{"x"}, same, .{ .requires = nonzero }, "f [model]: the spec failed (seed 1, run 0)\n  error: expected refines or ensures\n");
+    try testing.expect(!lt.run(testing.allocator, .{}, .{}));
+}
+
 test "a precondition that never holds" {
     try expectReport(.{ .runs = 5, .max_discards_factor = 3 }, &.{"x"}, same, .{ .requires = never, .refines = sameByte },
         \\f [requires]: too many discarded inputs (seed 1, run 0)

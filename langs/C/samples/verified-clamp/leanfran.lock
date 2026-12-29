@@ -4,7 +4,7 @@
   "languages": {
     "c": {
       "inputs": {
-        "compiler": "4/4.37.1",
+        "compiler": "5/4.37.1",
         "library": "6d59b7f8f798f79b71bb7e5d77d314a18f69280ee8a1d8571873098da2600420",
         "host": "7dc4f0859a51c1208fbcb9f50535e1287bc238713a5f61689ae857eeb6a8cc92",
         "proofs": "c2bf9f5c89b248fcdda552b765875bb2f1bce8bcf2088faf79871d66056cfb3e"
@@ -13,7 +13,7 @@
         {
           "name": "clamp",
           "source": "src/clamp.c",
-          "hash": "4a88e37042349cfd44ed264020f3f838f6454e15670c4e7d5cf90ffab89d26d9"
+          "hash": "b5d2fd229ec2c310a2279c545da345523eebc75cd0485190b0aa648b9486b8ca"
         }
       ],
       "theorems": [],
