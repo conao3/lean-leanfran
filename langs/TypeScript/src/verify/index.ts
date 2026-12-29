@@ -68,6 +68,7 @@ export class PropertyFailure extends Error {
 
 export interface CheckOptions {
   readonly numRuns?: number
+  readonly sometimes?: Record<string, (...argsAndResult: any[]) => boolean>
   readonly seed?: number
   readonly range?: { readonly min: bigint; readonly max: bigint }
 }
@@ -247,6 +248,8 @@ class Counterexample extends Error {
     this.mismatch = mismatch
   }
 }
+
+class PredicateFailure extends Counterexample {}
 
 async function paramTypes(entry: ModelEntry): Promise<{ fn: Fn; tables: Tables; file: string }> {
   const file = entry.file
@@ -437,7 +440,10 @@ export async function checkModel(fn: Spec, options: CheckOptions = {}): Promise<
   const arbs = sig.params.map((p) => arbOf(fc, p.type, p.nat, tables, options))
   const { refines, requires } = entry.options
   const ensures = Object.entries(entry.options.ensures ?? {})
+  const predicates = Object.entries(options.sometimes ?? {})
   const name = entry.name
+  if (refines === undefined && ensures.length === 0 && predicates.length === 0)
+    throw new TypeError(`leanfran: ${name} needs refines, ensures or sometimes`)
   if (refines !== undefined) checkSpec(name, "refines", refines)
   if (requires !== undefined) checkSpec(name, "requires", requires)
   for (const [label, s] of ensures) checkSpec(name, label, s)
@@ -468,12 +474,13 @@ export async function checkModel(fn: Spec, options: CheckOptions = {}): Promise<
       what: "mismatch",
       detail: `expected: ${want}, got: ${got}`,
     })
-  let calls = 0
-  const run = (args: readonly unknown[]): Counterexample | "discarded" | undefined => {
+  const reached = new Set<string>()
+  const run = (
+    args: readonly unknown[],
+  ): Counterexample | "discarded" | "unsafe" | { result: unknown } => {
     try {
       if (requires !== undefined && callSpec("requires", requires, [...args]) !== true)
         return "discarded"
-      calls++
       let result: unknown
       try {
         result = Reflect.apply(fn, undefined, structuredClone(args))
@@ -485,28 +492,45 @@ export async function checkModel(fn: Spec, options: CheckOptions = {}): Promise<
         if (first !== undefined) return broken(first[0], first[1], failed)
         return new Counterexample({ what: "the function failed", detail: `error: ${errorText(e)}` })
       }
-      if (unsafeNumber(result)) return "discarded"
+      if (unsafeNumber(result)) return "unsafe"
       if (refines !== undefined) {
         const want = callSpec("refines", refines, [...args])
         if (show(normal(result)) !== show(normal(want))) return mismatch(show(want), show(result))
       }
       for (const [label, e] of ensures)
         if (callSpec(label, e, [...args, result]) !== true) return broken(label, e, show(result))
-      return undefined
+      return { result }
     } catch (e) {
       if (e instanceof Counterexample) return e
       throw e
     }
   }
+  let unsafe = false
   let first: Counterexample | undefined
   const inputs = fc
     .tuple(fc.tuple(...arbs), fc.integer({ min: 0, max: 63 }))
     .map(([args, k]) => (k < 48 ? args : linked(sig, args, k)))
   const property = fc.property(inputs, (args: unknown[]) => {
     const r = run(args)
-    fc.pre(r !== "discarded")
-    if (r !== undefined) first = r
-    return r === undefined
+    if (r === "unsafe") unsafe = true
+    fc.pre(r !== "discarded" && r !== "unsafe")
+    if (r instanceof Counterexample) {
+      first = r
+      return false
+    }
+    for (const [label, predicate] of predicates) {
+      try {
+        if (predicate(...args, r.result)) reached.add(label)
+      } catch (e) {
+        first = new PredicateFailure({
+          label,
+          what: "the sometimes predicate failed",
+          detail: `error: ${errorText(e)}`,
+        })
+        return false
+      }
+    }
+    return true
   })
   const details = fc.check(property, {
     numRuns: Number(numRuns),
@@ -514,24 +538,38 @@ export async function checkModel(fn: Spec, options: CheckOptions = {}): Promise<
     maxSkipsPerRun: 100,
     endOnFailure: true,
   })
-  if (!details.failed) return
   const id = modelId(entry, file)
-  if (details.counterexample === null)
+  if (!details.failed && details.numRuns === Number(numRuns)) {
+    for (const [label] of predicates)
+      if (!reached.has(label))
+        throw new PropertyFailure(
+          `${id} [${label}]: sometimes predicate was not reached in ${numRuns} inputs (seed ${seed})`,
+        )
+    return
+  }
+  if (details.counterexample === null) {
+    const condition = unsafe
+      ? "passed requires and returned no unsafe integers"
+      : "satisfied requires"
     throw new PropertyFailure(
-      `${id}: only ${details.numRuns} of ${numRuns} inputs satisfied requires (seed ${seed})`,
+      `${id}: only ${details.numRuns} of ${numRuns} inputs ${condition} (seed ${seed})`,
     )
+  }
   if (first === undefined) throw details.errorInstance
   let { mismatch: failure } = first
-  calls = 0
-  const input = shrink(details.counterexample[0], (args) => {
+  let calls = 0
+  const keepsFailure = (args: readonly unknown[]): boolean => {
     if (calls >= MAX_SHRINK_CALLS) return false
     if (!sig.params.every((p, i) => fits(p.type, p.nat, tables, options, args[i]))) return false
+    calls++
     const r = run(args)
     if (!(r instanceof Counterexample)) return false
     if (r.mismatch.label !== failure.label || r.mismatch.what !== failure.what) return false
     failure = r.mismatch
     return true
-  })
+  }
+  const original = details.counterexample[0]
+  const input = (first instanceof PredicateFailure ? original : shrink(original, keepsFailure))
     .map((v, i) => `${sig.params[i]?.name ?? i}=${show(v)}`)
     .join(", ")
   const { label, what, detail } = failure

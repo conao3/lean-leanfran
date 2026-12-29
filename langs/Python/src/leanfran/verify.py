@@ -470,7 +470,13 @@ def _shrink_wide_integers(inputs, failure, hints, test):
     return inputs, failure
 
 
-def check_model(fn, max_examples=None, seed=None):
+class _SometimesFailure(BaseException):
+    """Stop Hypothesis without replaying or shrinking a predicate exception."""
+
+
+def check_model(
+    fn, max_examples=None, seed=None, *, sometimes: dict[str, typing.Callable[..., typing.Any]] | None = None
+):
     """Runs the function against its specifications on generated arguments; raises on a counterexample.
 
     Without the arguments, ``$LEANFRAN_RUNS`` (200 by default) is the number of arguments that satisfy
@@ -490,6 +496,8 @@ def check_model(fn, max_examples=None, seed=None):
     arguments = st.tuples(*(strategy(hints[p], (), wide) for p in params))
     # Hypothesis ends when it has drawn every input; the unused integer lets it draw an input again.
     strategies = st.tuples(arguments, st.integers()).map(lambda drawn: drawn[0])
+    predicates = sometimes or {}
+    reached = set()
     accepted = 0
     rejected = 0
     skipped = 0
@@ -516,11 +524,22 @@ def check_model(fn, max_examples=None, seed=None):
         for label, predicate in spec.ensures.items():
             if not _call(label, predicate, *args, result, limited=limited):
                 return label, f"{spec_name(predicate)} does not hold", f"result: {result!r}"
+        if failed_run is None:
+            for label, predicate in predicates.items():
+                try:
+                    if predicate(*args, result):
+                        reached.add(label)
+                except Exception as e:
+                    shown = ", ".join(f"{p}={a!r}" for p, a in zip(params, args, strict=True))
+                    raise _SometimesFailure(
+                        f"{spec.qualname} [{label}]: the sometimes predicate failed (seed {seed}, run {accepted})\n"
+                        f"  input: {shown}\n  error: {_error(e)}"
+                    ) from e
         return None
 
     def test(args, *, force_limit=False):
         try:
-            limited = force_limit or (wide and _large(args))
+            limited = force_limit or _large(args)
             if spec.requires is not None and not _call("requires", spec.requires, *args, limited=limited):
                 return False, None
             return True, compare(args, limited)
@@ -533,10 +552,11 @@ def check_model(fn, max_examples=None, seed=None):
         nonlocal accepted, rejected, skipped, failed_run
         allowed, failure = test(args)
         if not allowed:
-            if allowed is None:
-                skipped += 1
-            elif failed_run is None:
-                rejected += 1
+            if failed_run is None:
+                if allowed is None:
+                    skipped += 1
+                else:
+                    rejected += 1
             hypothesis.reject()
         if failure is None:
             if failed_run is None:
@@ -559,6 +579,8 @@ def check_model(fn, max_examples=None, seed=None):
         )(hypothesis.seed(seed + rounds * (MAX_SEED + 1))(hypothesis.given(strategies)(property_)))
         try:
             run()
+        except _SometimesFailure as error:
+            raise PropertyFailure(str(error)) from error.__cause__
         except _SampleFailure as error:
             inputs, failure = error.inputs, error.failure
             if wide and _large(inputs):
@@ -580,14 +602,19 @@ def check_model(fn, max_examples=None, seed=None):
         raise PropertyFailure(
             f"{spec.qualname}: only {accepted} of {max_examples} inputs {' and '.join(conditions)} (seed {seed})"
         )
+    for label in predicates:
+        if label not in reached:
+            raise PropertyFailure(
+                f"{spec.qualname} [{label}]: sometimes predicate was not reached in {max_examples} inputs (seed {seed})"
+            )
 
 
-def check_module(module, max_examples=None, seed=None):
+def check_module(module, max_examples=None, seed=None, *, sometimes=None):
     """``check_model`` for every ``@model`` function of the module."""
     failures = []
     for spec in models_of(module):
         try:
-            check_model(spec.fn, max_examples, seed)
+            check_model(spec.fn, max_examples, seed, sometimes=sometimes)
         except PropertyFailure as error:
             failures.append(error)
     if len(failures) == 1:

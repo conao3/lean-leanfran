@@ -24,6 +24,9 @@ VERIFY_SHARD_1_TESTS := \
     test_strings \
     test_strings_of_characters_above_the_basic_plane
 VERIFY_SHARD_2_TESTS := \
+    test_large_constrained_input_limits_spec_for_loop \
+    test_sometimes_counts_accepted_inputs \
+    test_sometimes_reports_predicate_error \
     test_wide_shrink_limits_spec_on_intermediate_inputs \
     test_specs_that_take_too_many_steps_fail \
     test_function_hash_covers_the_models_of_its_types \

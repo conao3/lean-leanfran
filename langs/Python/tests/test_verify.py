@@ -65,6 +65,66 @@ def test_specs_that_take_too_many_steps_fail(monkeypatch):
             check_model(fn, max_examples=3, seed=1)
 
 
+def test_large_constrained_input_limits_spec_for_loop(monkeypatch):
+    monkeypatch.setattr(verify, "STEPS", 100)
+
+    def spec(n):
+        for _ in range(1000):
+            pass
+        return n
+
+    @model(refines=spec)
+    def same(n: Annotated[int, Ge(10**15)]) -> int:
+        for _ in range(1):
+            n *= 1
+        return n
+
+    assert not verify._fast(same)
+    with pytest.raises(verify.PropertyFailure, match="only 0 of 1 inputs finished within 100 specification steps"):
+        check_model(same, max_examples=1)
+
+
+def test_sometimes_counts_accepted_inputs():
+    @model(refines=lambda n: n + 1, requires=lambda n: n >= 0)
+    def succ(n: int) -> int:
+        return n + 1
+
+    seen = []
+
+    def valid(n, result):
+        seen.append((n, result))
+        return len(seen) == 1
+
+    check_model(succ, 3, 7, sometimes={"valid": lambda n, result: result == n + 1})
+    with pytest.raises(verify.PropertyFailure) as error:
+        check_model(succ, 10, 7, sometimes={"first": valid, "negative": lambda n, result: n < 0})
+    assert len(seen) == 10
+    assert all(n >= 0 and result == n + 1 for n, result in seen)
+    assert str(error.value) == (
+        f"{succ.__lean_model__.qualname} [negative]: sometimes predicate was not reached in 10 inputs (seed 7)"
+    )
+
+
+def test_sometimes_reports_predicate_error():
+    @model(refines=lambda n: n)
+    def same(n: int) -> int:
+        return n
+
+    seen = []
+
+    def broken(n, result):
+        seen.append(n)
+        raise ValueError("broken")
+
+    with pytest.raises(verify.PropertyFailure) as error:
+        check_model(same, 3, 7, sometimes={"check": broken})
+    assert len(seen) == 1
+    assert str(error.value) == (
+        f"{same.__lean_model__.qualname} [check]: the sometimes predicate failed (seed 7, run 0)\n"
+        f"  input: n={seen[0]}\n  error: ValueError: broken"
+    )
+
+
 def execute(cmd, cwd):
     env = {**os.environ, "LEANFRAN_CLI": str(CLI), "PYTHONPATH": str(cwd)}
     return subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True, check=False)
