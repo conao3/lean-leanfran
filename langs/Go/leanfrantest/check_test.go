@@ -3,6 +3,7 @@ package leanfrantest
 import (
 	"fmt"
 	"math"
+	"math/rand/v2"
 	"reflect"
 	"slices"
 	"strings"
@@ -22,6 +23,25 @@ func valuesOf(args ...any) []reflect.Value {
 		out[i] = reflect.ValueOf(arg)
 	}
 	return out
+}
+
+func TestTrialAfterManyDiscards(t *testing.T) {
+	s := sampler{rng: rand.New(rand.NewPCG(1, 0)), trial: 100 * maxRuns}
+	if got := edge(&s, []int{1, 2, 3, 4, 5, 6}, func() int { return 7 }); got < 1 || got > 7 {
+		t.Fatalf("unexpected sample %d", got)
+	}
+}
+
+func TestSpecCannotChangeTheHostInput(t *testing.T) {
+	m := Model{Refines: func(xs []int) int {
+		xs[0] = 0
+		return 0
+	}}
+	input := valuesOf([]int{1})
+	failed, _ := compare(m, reflect.ValueOf(func(xs []int) int { return xs[0] }), input)
+	if failed == nil || failed.what != "mismatch" || input[0].Index(0).Int() != 1 {
+		t.Fatalf("spec changed the comparison: %v, %v", failed, input)
+	}
 }
 
 func TestFailureText(t *testing.T) {

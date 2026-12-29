@@ -27,7 +27,7 @@ pub const Config = struct {
     /// Number of inputs of each function for which `requires` holds.
     runs: u32 = 200,
     seed: u64 = 1,
-    /// A check ends after `runs * max_discards_factor` inputs for which `requires` is false.
+    /// A check fails when more than `runs * max_discards_factor` inputs are discarded.
     max_discards_factor: u32 = 100,
     /// A process that takes longer for one step of a check is killed. What the function prints is
     /// not a sign of life.
@@ -1339,7 +1339,7 @@ fn Model(
                         .passed => r.run += 1,
                         .discarded => {
                             discards += 1;
-                            if (discards >= most) return r.send(.{ .kind = .exhausted }, "");
+                            if (discards > most) return r.send(.{ .kind = .exhausted }, "");
                         },
                         else => return r.send(record, detail),
                     }
@@ -1395,11 +1395,20 @@ fn Model(
 
         /// Whether the function keeps its contract. Writes the smallest counterexample otherwise.
         fn check(gpa: Allocator, config: Config, w: *Writer) (Allocator.Error || Writer.Error || error{ForkFailed})!bool {
+            if (config.runs == 0 or config.runs > std.math.maxInt(i32)) {
+                try w.print("{s} [model]: runs must be between 1 and 2147483647\n", .{id});
+                return false;
+            }
             // Nothing else is compiled then, because a call with other types would not compile.
             if (problem) |p| {
                 try w.print("{s} [{s}]: the spec failed (seed {d}, run 0)\n  error: {s}\n", .{ id, label(p.record), config.seed, p.text });
                 return false;
-            } else return checkInputs(gpa, config, w);
+            }
+            if (!has_refines and ensures.len == 0) {
+                try w.print("{s} [model]: expected refines or ensures\n", .{id});
+                return false;
+            }
+            return checkInputs(gpa, config, w);
         }
 
         fn checkInputs(gpa: Allocator, config: Config, w: *Writer) (Allocator.Error || Writer.Error || error{ForkFailed})!bool {
@@ -1549,9 +1558,9 @@ pub const Tester = struct {
         return ok;
     }
 
-    /// The end of a Zig test: an error when a function failed.
+    /// A test succeeds if at least one function ran and all functions passed.
     pub fn finish(t: *const Tester) error{ModelFailed}!void {
-        if (t.failed > 0) return error.ModelFailed;
+        if (t.failed > 0 or t.passed == 0) return error.ModelFailed;
     }
 };
 
@@ -1563,5 +1572,6 @@ pub const Tester = struct {
 pub fn run(gpa: Allocator, config: Config, comptime models: anytype) bool {
     var t: Tester = .{ .gpa = gpa, .config = config };
     inline for (models) |m| _ = t.checkFn(m.id, m.params, m.host, m.contract);
-    return t.failed == 0;
+    t.finish() catch return false;
+    return true;
 }

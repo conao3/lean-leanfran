@@ -525,13 +525,13 @@ fn search<S: Strategy>(
     });
     let (mut passed, mut rejected) = (0, 0);
     while passed < runs {
-        let tree = strategy.new_tree(&mut runner).ok();
-        let Some(mut tree) = tree.filter(|_| rejected <= u64::from(runs) * 100) else {
+        let tree = (rejected <= u64::from(runs) * 100).then(|| strategy.new_tree(&mut runner));
+        let Some(Ok(mut tree)) = tree else {
             return Err(format!(
                 "{id}: only {passed} of {runs} inputs satisfied requires (seed {seed})"
             ));
         };
-        let (label, failure) = match check(tree.current()) {
+        let (label, mut failure) = match check(tree.current()) {
             Ok(true) => {
                 passed += 1;
                 continue;
@@ -549,7 +549,13 @@ fn search<S: Strategy>(
             }
             let found = check(input);
             calls += u32::from(found != Ok(false));
-            matches!(found, Err((l, f)) if l == label && f.what == failure.what)
+            match found {
+                Err((l, f)) if l == label && f.what == failure.what => {
+                    failure = f;
+                    true
+                }
+                _ => false,
+            }
         };
         let mut smallest = tree.current();
         let mut step = tree.simplify();
@@ -566,7 +572,7 @@ fn search<S: Strategy>(
         }
         let smallest = smaller(smallest, &mut fails);
         let shown = show(&smallest);
-        let (label, Failure { what, detail }) = check(smallest).err().unwrap_or((label, failure));
+        let Failure { what, detail } = failure;
         return Err(format!(
             "{id} [{label}]: {what} (seed {seed}, run {passed})\n  input: {shown}\n  {detail}"
         ));
@@ -577,7 +583,7 @@ fn search<S: Strategy>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use proptest::prelude::any;
+    use proptest::prelude::{any, Just};
     use std::cell::{Cell, RefCell};
 
     fn check(
@@ -809,6 +815,51 @@ mod tests {
             "{message}"
         );
         assert_eq!(run(200, true).unwrap_err(), message);
+    }
+
+    #[test]
+    fn discard_limit_stops_generation_at_the_first_excess_input() {
+        for limit in [100, 101] {
+            let draws = Cell::new(0);
+            let strategy = Just(()).prop_flat_map(|_| {
+                draws.set(draws.get() + 1);
+                Just(draws.get())
+            });
+            let result = search(
+                "f",
+                1,
+                1,
+                strategy,
+                |x| x.to_string(),
+                |x| Ok(*x > limit),
+                |x, _| x,
+                |_| Ok(()),
+            );
+            assert_eq!(draws.get(), 101);
+            assert_eq!(result.is_ok(), limit == 100);
+        }
+    }
+
+    #[test]
+    fn reporting_does_not_repeat_the_failing_call() {
+        let calls = Cell::new(0);
+        let result = search(
+            "f",
+            1,
+            1,
+            Just(1u32),
+            |x| x.to_string(),
+            |_| Ok(true),
+            |x, keeps| if keeps(0) { 0 } else { x },
+            |x| {
+                calls.set(calls.get() + 1);
+                Err(("refines", Failure::mismatch("2", &x.to_string())))
+            },
+        );
+        assert_eq!(calls.get(), 2);
+        assert!(result
+            .unwrap_err()
+            .ends_with("input: 0\n  expected: 2, got: 0"));
     }
 
     #[test]

@@ -778,7 +778,7 @@ template <class R, class Requires, class Checks, class... A> struct Test {
                 ++state.accepted;
                 break;
             case Outcome::rejected:
-                if (++state.rejected >= limit) {
+                if (++state.rejected > limit) {
                     return Outcome::rejected;
                 }
                 break;
@@ -1070,6 +1070,7 @@ class Tests {
              ::std::array<const char *, sizeof...(A)> names, Types types,
              R (*host)(A...), Requires requires_, Checks... checks) {
         using namespace internal;
+        ran_ = true;
         using T = Test<R, Requires, ::std::tuple<Checks...>, A...>;
         const T test{id,
                      index,
@@ -1124,7 +1125,7 @@ class Tests {
     // The exit status of the program.
     [[nodiscard]] int finish() const {
         ::std::fflush(stdout);
-        return failed_ ? 1 : 0;
+        return failed_ || !ran_ ? 1 : 0;
     }
 
   private:
@@ -1165,6 +1166,7 @@ class Tests {
 
     internal::Options options_{};
     ::std::FILE *log_ = nullptr;
+    bool ran_ = false;
     bool failed_ = false;
 };
 

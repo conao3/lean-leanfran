@@ -347,6 +347,20 @@ test "postconditions run in the order of their declaration" {
     );
 }
 
+fn nonzero(_: Call, x: u8) Error!bool {
+    return x != 0;
+}
+
+test "the last allowed discard leaves room for an accepted input" {
+    try expectReport(.{ .runs = 1, .max_discards_factor = 1 }, &.{"x"}, same, .{ .requires = nonzero, .refines = sameByte }, "");
+}
+
+test "a model test needs a comparison" {
+    try testing.expect(!lt.run(testing.allocator, .{}, .{}));
+    try expectReport(.{ .runs = 0 }, &.{"x"}, same, .{ .refines = sameByte }, "f [model]: runs must be between 1 and 2147483647\n");
+    try expectReport(.{}, &.{"x"}, same, .{}, "f [model]: expected refines or ensures\n");
+}
+
 test "a precondition that never holds" {
     try expectReport(.{ .runs = 5, .max_discards_factor = 3 }, &.{"x"}, same, .{ .requires = never, .refines = sameByte },
         \\f [requires]: too many discarded inputs (seed 1, run 0)

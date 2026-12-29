@@ -96,5 +96,12 @@ int32_t capped(int32_t x) { return x; }
 LF_MODEL("refines=unfinished")
 int32_t unfinished(int32_t x) { return x; }
 
+LF_MODEL("refines=same")
+int32_t mixed_failure(int32_t x) {
+    if (x == INT32_MIN)
+        abort();
+    return x == INT32_MIN / 2 ? 0 : x;
+}
+
 LF_MODEL("refines=flipped")
 bool flag(bool b) { return !b; }

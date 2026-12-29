@@ -127,7 +127,7 @@ private def generated (desc : Desc) : Array Constructor :=
 
 private def ctorCases (types : Types) (ctor : Constructor) : String :=
   ctor.fields.foldl (init := "UINT64_C(1)") fun acc f =>
-    s!"{acc} * {((fieldType types f).get!).caseCount}"
+    s!"lf_model_cases({acc}, {((fieldType types f).get!).caseCount})"
 
 private def typeSupport (types : Types) (ty : VTy) : String :=
   match ty with
@@ -156,10 +156,11 @@ private def typeSupport (types : Types) (ty : VTy) : String :=
     let ctors := generated desc
     let field := fun (c : Constructor) (f : Field) => s!"lf_value.as.{c.name}.{f.name}"
     let total := if ctors.isEmpty then "UINT64_C(1)"
-      else " + ".intercalate (ctors.toList.map fun c => s!"({ctorCases types c})")
+      else ctors.foldl (init := "UINT64_C(0)") fun acc c =>
+        s!"lf_model_add_cases({acc}, {ctorCases types c})"
     let gen := if ctors.isEmpty then "" else
       s!"LF_MODEL_UNUSED static {desc.name} lf_model_gen_{desc.name}(lf_model_rng *lf_rng, uint64_t *lf_pick) \{\n" ++
-      s!"    static const uint64_t lf_counts[{ctors.size}] = \{{", ".intercalate (ctors.toList.map (ctorCases types))}};\n" ++
+      s!"    const uint64_t lf_counts[{ctors.size}] = \{{", ".intercalate (ctors.toList.map (ctorCases types))}};\n" ++
       s!"    {desc.name} lf_value;\n" ++
       "    memset(&lf_value, 0, sizeof lf_value);\n" ++
       "    uint64_t lf_index;\n    uint64_t *lf_sub = NULL;\n    size_t lf_ctor = 0;\n" ++
@@ -463,7 +464,9 @@ def modelTest (models : Array ModelFunction) (allBlocks : Array Block)
     "        fprintf(stderr, \"leanfran: leanfran_init failed\");\n" ++
     "        fprintf(stderr, \": %s\\n\", lf_err.message ? lf_err.message : \"unknown error\");\n" ++
     "        lf_error_clear(&lf_err);\n        return 1;\n    }\n" ++
-    "    int lf_failed = 0;\n" ++ calls ++ "    return lf_failed;\n}\n"
+    "    int lf_failed = 0;\n" ++ calls ++
+    (if sources.isEmpty then "    fprintf(stderr, \"leanfran: no runnable models\\n\");\n    lf_failed = 1;\n" else "") ++
+    "    return lf_failed;\n}\n"
 
 def modelTestMake (out : FilePath) (config : Config) (sources : Array FilePath) : String :=
   let quote := fun (args : Array String) => (shellFlags args).replace "$" "$$" |>.replace "#" "\\#"

@@ -130,7 +130,7 @@ func (m Model) search(fn reflect.Value, runs int, seed uint64) string {
 	rng := rand.New(rand.NewPCG(seed, 0))
 	accepted, rejected := 0, int64(0)
 	signature := fn.Type()
-	for trial := 0; accepted < runs; trial++ {
+	for trial := uint64(0); accepted < runs; trial++ {
 		values := sampler{rng: rng, trial: trial, used: make(map[reflect.Type][]reflect.Value)}
 		if rejected > 100*int64(runs) {
 			return fmt.Sprintf("%s: only %d of %d inputs satisfied requires (seed %d)", m.Name, accepted, runs, seed)
@@ -294,7 +294,7 @@ func adapt(v reflect.Value, want reflect.Type) (reflect.Value, bool) {
 }
 
 func specification(oracle any, inputs []reflect.Value) (result []reflect.Value, err error) {
-	rt.RaisingPanics(func() { result, err = invoke(oracle, inputs) })
+	rt.RaisingPanics(func() { result, err = invoke(oracle, cloneAll(inputs)) })
 	return result, err
 }
 
@@ -472,7 +472,7 @@ func equal(a, b reflect.Value) bool {
 
 type sampler struct {
 	rng   *rand.Rand
-	trial int
+	trial uint64
 	used  map[reflect.Type][]reflect.Value
 }
 
@@ -506,8 +506,8 @@ func (s *sampler) fresh(typ reflect.Type, depth int) (reflect.Value, error) {
 	if named, ok := val.Interface().(interface{ LeanfranDesc() *schema.Desc }); ok {
 		if cases := named.LeanfranDesc().Cases; len(cases) > 0 {
 			idx := trial
-			if idx >= len(cases) {
-				idx = rng.IntN(len(cases))
+			if idx >= uint64(len(cases)) {
+				idx = uint64(rng.IntN(len(cases)))
 			}
 			data, err := json.Marshal(cases[idx])
 			if err == nil {

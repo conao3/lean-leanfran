@@ -1,6 +1,7 @@
 // Parts of the runtime that a comparison with native code does not reach.
 
 #include "leanfran/rt.hpp"
+#include "leanfran/testing.hpp"
 
 #include <cstdio>
 #include <cstdlib>
@@ -102,9 +103,31 @@ void owners() {
     CHECK(rt::rc_load(rt::lean_ctor_get(list, 0)) == 0);
 }
 
+void model_limits() {
+    namespace testing = ::leanfran::testing;
+    namespace impl = testing::internal;
+    CHECK(testing::Tests{}.finish() != 0);
+    const auto identity = +[](int x) { return x; };
+    static int left;
+    const auto pre = testing::requires_(+[](int) { return left-- <= 0; });
+    const auto checks = ::std::tuple{testing::refines(identity)};
+    using Model = impl::Test<int, decltype(pre), decltype(checks), int>;
+    const impl::Options options{1, 1, false, -1};
+    for (const int rejected : {100, 101}) {
+        left = rejected;
+        const Model model{"f", 0, {"x"}, {}, identity, pre, checks};
+        impl::State state{};
+        const auto result = model.search(options, state);
+        CHECK(state.rejected == static_cast<unsigned>(rejected));
+        CHECK(result == (rejected == 100 ? impl::Outcome::passed
+                                         : impl::Outcome::rejected));
+    }
+}
+
 } // namespace
 
 int main() {
+    model_limits();
     panics();
     stops();
     owners();

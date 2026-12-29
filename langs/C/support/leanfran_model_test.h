@@ -89,6 +89,10 @@ static inline uint64_t lf_model_cases(uint64_t total, uint64_t count) {
     return total > UINT64_MAX / count ? UINT64_MAX : total * count;
 }
 
+static inline uint64_t lf_model_add_cases(uint64_t total, uint64_t count) {
+    return total > UINT64_MAX - count ? UINT64_MAX : total + count;
+}
+
 static inline bool lf_model_pick(uint64_t *pick, uint64_t count,
                                  uint64_t *index) {
     if (pick == NULL)
@@ -743,7 +747,8 @@ static inline void lf_model_shrink(lf_model_run *run, lf_model_state *next) {
             timeouts += next->timed_out;
             if (next->outcome != LF_MODEL_FAILED ||
                 strcmp(next->label, found->label) != 0 ||
-                next->spec_failed != found->spec_failed)
+                next->spec_failed != found->spec_failed ||
+                next->call_failed != found->call_failed)
                 continue;
             lf_model_state *kept = next;
             kept->accepted = found->accepted;
