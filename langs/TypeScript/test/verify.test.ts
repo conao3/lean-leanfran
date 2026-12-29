@@ -44,6 +44,21 @@ function counted(n: number): number {
 
 model(counted, { refines: spec.succ })
 
+function unchecked(n: number): number {
+  return n
+}
+
+model(unchecked, {})
+
+let unsafeCalls = 0
+let unsafeLimit = 0
+
+function sometimesUnsafe(n: number): number {
+  return ++unsafeCalls <= unsafeLimit ? Number.MAX_SAFE_INTEGER + 1 : n + 1
+}
+
+model(sometimesUnsafe, { refines: spec.succ })
+
 let firstFailure = 0
 
 function late(x: number, lo: number, hi: number): number {
@@ -266,12 +281,60 @@ describe("checkModel", () => {
   test("the run counts the inputs that satisfy requires", async () => {
     calls = 0
     firstFailure = 0
-    const message = String(await checkModel(late).catch((e: unknown) => e))
+    const reached = vi.fn(() => true)
+    const message = String(
+      await checkModel(late, { sometimes: { reached } }).catch((e: unknown) => e),
+    )
+    expect(reached).toHaveBeenCalledTimes(firstFailure - 1)
     expect(firstFailure).toBeGreaterThan(20)
     expect(message).toContain(`(seed 1, run ${firstFailure - 1})`)
     calls = 0
     await checkModel(ordered, { numRuns: 50 })
     expect(calls).toBe(50)
+  })
+
+  test("a model needs a comparison or a reachability predicate", async () => {
+    await expect(checkModel(unchecked)).rejects.toThrow(
+      "unchecked needs refines, ensures or sometimes",
+    )
+    await checkModel(unchecked, { numRuns: 2, sometimes: { same: (n, result) => n === result } })
+  })
+
+  test("sometimes checks each accepted input and reports the first missing label", async () => {
+    const valid = vi.fn((n: number, result: number) => result === n + 1)
+    await expect(
+      checkModel(counted, { numRuns: 5, seed: 7, sometimes: { valid, missing: () => false } }),
+    ).rejects.toThrow(
+      "test/verify.test.ts:counted [missing]: sometimes predicate was not reached in 5 inputs (seed 7)",
+    )
+    expect(valid).toHaveBeenCalledTimes(5)
+  })
+
+  test("sometimes reports a predicate exception on the original input", async () => {
+    const broken = vi.fn(() => {
+      throw new RangeError("broken")
+    })
+    await expect(
+      checkModel(counted, { numRuns: 3, seed: 7, sometimes: { broken } }),
+    ).rejects.toThrow(
+      /counted \[broken\]: the sometimes predicate failed \(seed 7, run 0\)\n  input: n=-?\d+\n  error: RangeError: broken/u,
+    )
+    expect(broken).toHaveBeenCalledTimes(1)
+  })
+
+  test("one run allows 100 discards and fails on the next discard", async () => {
+    const accepted = vi.fn(() => true)
+    unsafeCalls = 0
+    unsafeLimit = 100
+    await checkModel(sometimesUnsafe, { numRuns: 1, sometimes: { accepted } })
+    expect(unsafeCalls).toBe(101)
+    expect(accepted).toHaveBeenCalledTimes(1)
+    unsafeCalls = 0
+    unsafeLimit = 101
+    await expect(checkModel(sometimesUnsafe, { numRuns: 1 })).rejects.toThrow(
+      "only 0 of 1 inputs passed requires and returned no unsafe integers",
+    )
+    expect(unsafeCalls).toBe(101)
   })
 
   test("too few inputs satisfy requires", async () => {

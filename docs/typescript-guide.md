@@ -559,13 +559,18 @@ zero-based index of the original failure among accepted inputs; `input` shows th
 after shrinking. If the host call fails, the value is `failed: <reason>`. If a specification
 fails, the report says `the spec failed` and shows `error: <reason>`.
 
-- `checkModel(fn, { numRuns?, seed?, range? })` runs the specifications as a fast-check
+- `checkModel(fn, { numRuns?, seed?, range?, sometimes? })` runs the specifications as a fast-check
   random test (fast-check is an optional peer dependency): it reads the parameter
   types from the source of the `model(...)` call, discards arguments that fail
   `requires` and results that are integers but not safe ones, and throws `PropertyFailure` with
   the smallest failing arguments it found: integers near 0, short arrays and strings, each field of an object. `LEANFRAN_RUNS` (1 to 2147483647, 200 by default) is the number of
   the other arguments and `LEANFRAN_SEED` (0 to 9223372036854775807, 1 by default) the seed. `checkModule(m)` runs it for every model function of a module and reports failures together.
   `arbitrary(schema, fc)` of `leanfran/schema` generates the values of a descriptor.
+
+  Supply at least one `refines`, `ensures` or `sometimes` check.
+  `checkModel(f, { sometimes: { zero: (x, result) => result === 0 } })` requires at least one zero result.
+  Each named predicate receives the arguments and result of every passing input.
+  A predicate that throws or never holds raises `PropertyFailure` with its label and the seed.
 
   A specification runs the Lean definitions of its block, also when the generated code calls a proved TypeScript function
   in their place. `checkModel` throws `LeanBlockStale` when the block of a specification is out of date.
