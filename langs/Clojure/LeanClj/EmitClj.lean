@@ -892,7 +892,9 @@ def generate (roots : Array Name) (strip : Name) (tagKey : String := "tag") (por
         if portable then
           acc := acc.push (rtCall "describe!" [.atom (publicName strip r), .atom descriptor])
       for t in declared do
-        discard <| descOf (.const t [])
+        let saved ← get
+        let d ← descOf (.const t [])
+        unless d matches .ref _ do set saved
       let st ← get
       return (bridges, acc, st.types.filter (fun (k, _) => !st.externalTypes.contains k), st.deciders, st.imports) : MarshalM _).run' { strip, tagKey, bindings }
   let env ← getEnv
