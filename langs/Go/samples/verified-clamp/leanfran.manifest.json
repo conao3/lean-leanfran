@@ -3,14 +3,14 @@
   "version": 1,
   "languages": {
     "go": {
-      "compiler": "15/4.37.1",
+      "compiler": "16/4.37.1",
       "require": [],
       "inputs": "",
       "blocks": [
         {
           "name": "example.com/verified-clamp",
           "source": "clamp.go",
-          "hash": "13b31b48b5b9b5265e7dd6b25b9e8f38a989a34b5e575110923e42ed73e21d7f",
+          "hash": "0facc2a9ef9845d3122cb27fe832d8e4da3fe71f5ab3d3dab2efa7b8a281653c",
           "files": ["leanfran_funcs_gen.go", "leanfran_lean_gen.go", "leanfran_types_gen.go"]
         }
       ],

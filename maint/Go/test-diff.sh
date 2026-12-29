@@ -4,7 +4,7 @@ export LEAN_BACKTRACE=0
 cd "$(dirname "$0")/../../langs/Go"
 
 [[ -n ${LEANFRAN_COMPILER_BUILT:-} ]] || lake --dir ../.. build leanfran
-lake build oracle LeanGoTest.Unsupported
+stdbuf -oL lake build -v oracle LeanGoTest.Unsupported
 mkdir -p test-out/_generated
 
 compiler=../../.lake/build/bin/leanfran
@@ -91,3 +91,18 @@ generate --module-name LeanGoTest.Vectors --go-package switch \
 test "$status" = 252
 test ! -s test-out/invalid.out
 grep -q 'invalid Go package name: switch' test-out/invalid.err
+
+mkdir -p test-out/invalid-package
+cat > test-out/invalid-package/leanfran.toml <<'TOML'
+[[generate]]
+lang = "go"
+lake-dir = "."
+output-dir = "generated"
+path = "example.com/project"
+modules = [{ name = "Missing", as = "switch" }]
+TOML
+status=0
+LAKE=false "$compiler" generate --dir test-out/invalid-package 2> test-out/package.err || status=$?
+test "$status" = 254
+grep -q 'invalid Go package name: switch' test-out/package.err
+test ! -e test-out/invalid-package/generated

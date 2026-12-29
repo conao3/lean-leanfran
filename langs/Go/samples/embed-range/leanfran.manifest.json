@@ -3,14 +3,14 @@
   "version": 1,
   "languages": {
     "go": {
-      "compiler": "15/4.37.1",
+      "compiler": "16/4.37.1",
       "require": [],
       "inputs": "",
       "blocks": [
         {
           "name": "example.com/embed-range/pricing",
           "source": "pricing/pricing.go",
-          "hash": "98347c5f26df22b726a2a190b2daa981f8b9e71e64268afe45c5714fe08dca80",
+          "hash": "f786c1de6fe9a9d9e97f52eb5df9afb28172e1b7251167b46bc855e21c80e2f1",
           "files": ["pricing/leanfran_funcs_gen.go", "pricing/leanfran_lean_gen.go", "pricing/leanfran_types_gen.go"]
         }
       ],

@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../../langs/Go"
 
 [[ -n ${LEANFRAN_COMPILER_BUILT:-} ]] || lake --dir ../.. build leanfran
-lake build oracle-public +LeanGoTest.PublicClient +LeanGoTest.Allocations
+stdbuf -oL lake build -v oracle-public +LeanGoTest.PublicClient +LeanGoTest.Allocations
 out=test-out/_generated/public
 mkdir -p "$out"
 compiler=../../.lake/build/bin/leanfran
@@ -47,6 +47,9 @@ assert list(summary) == ["data", "externs", "files", "functions", "module", "ski
 assert summary["module"] == "LeanGoTest.Public"
 assert len(summary["files"]) == 3
 generated = (directory / "public" / "leanfran_lean_gen.go").read_text()
+assert "// Range holds ordered bounds.\ntype Range struct" in (directory / "public" / "leanfran_types_gen.go").read_text()
+assert "// ReadBytes returns the given bytes.\n// The caller has no buffers to keep in sync.\nfunc ReadBytes(" in (
+    directory / "public" / "leanfran_funcs_gen.go").read_text()
 assert summary["functions"] and summary["externs"]
 for row in summary["functions"]:
     assert f"func {row['name']}(" in generated, row

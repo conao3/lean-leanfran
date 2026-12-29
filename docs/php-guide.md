@@ -95,6 +95,8 @@ Generate the public API with `--output-dir` and `--php-namespace`, and map that 
 
 `--facade` sets the facade name. `--type-module MyApp.Common=App\Lean\Common` refers to types already generated under `App\Lean\Common` with the Lean namespace prefix `MyApp.Common` stripped. Configure Composer to load both output directories. Generated code depends on `conao3/leanfran`.
 
+Lean docstrings appear in PHPDoc on public methods and classes. The generator escapes closing comment delimiters and keeps the generated type annotations.
+
 ### PHP and JSON representations
 
 | Lean | Public PHP type | JSON |
@@ -116,6 +118,8 @@ Generate the public API with `--output-dir` and `--php-namespace`, and map that 
 | Other inductives | Interface and one final readonly class per constructor | Externally tagged value |
 | Named subtype | Final readonly class with a `val` property | JSON representation of `val` |
 | Anonymous subtype | Base PHP type with runtime validation | Base JSON representation |
+| `ByteArray` | Binary `string` of arbitrary bytes | `list<int>` with values from 0 to 255 |
+| Function returning `BaseIO α` | Returns the public type for `α` directly | Result type's representation |
 | Function returning `IO α` | Returns the public type for `α` and throws `Conao3\Leanfran\LeanIOError` on IO errors | Result type's representation |
 
 Parameterized types are generated for each concrete instance used in public signatures. Type names capitalize the first character, join Lean name components with underscores, and append concrete type arguments, as in `PairNatBool`. Facade methods convert each Lean name component to camel case and join the components with underscores. Both naming rules apply after stripping `--namespace`. Constructor classes append the capitalized constructor name, as in `DiscountPercent`. Enum case names capitalize the constructor name. Reserved PHP names gain a trailing underscore, as in `List_`. Case-insensitive collisions gain suffixes such as `_2` and `_3`.
@@ -127,6 +131,8 @@ Invalid values raise `Conao3\Leanfran\ValidationError`. Its `issues` contain a `
 ### JSON
 
 Generated value types provide `fromArray`, `fromJson`, `toArray`, and `toJson`. Externally tagged inductive values use a bare string for nullary constructors and a single-key object for constructors with data. Named parameters produce an object payload, as in `{"percent":{"p":10}}`. Positional parameters use properties such as `a0` in PHP and a single value or an array in JSON, as in `{"positional":6}` and `{"pair":[7,"♥"]}`. Ordinary option fields emit `null` for `none`.
+
+For a `ByteArray` field, pass a binary string such as `"\x00\x80\xff"` to the constructor. Both `toArray()` and `toJson()` represent those bytes as `[0,128,255]`. The decoders require a list of integers in the range 0 to 255, which also appears in the JSON Schema.
 
 For finite `Float` values, JSON follows Lean's six-place decimal rounding, so `1 / 3` becomes `0.333333` and negative zero becomes `0`. `Float32` uses the same formatting after rounding the value to binary32. The nonfinite values use `"NaN"`, `"Infinity"`, and `"-Infinity"`.
 
@@ -510,4 +516,4 @@ php main.php
 
 ### Skipped definitions
 
-The public API skips private definitions, polymorphic functions, indexed inductives, type classes, propositions, higher-order signatures, constructors with type-valued fields, and proof fields without a `Decidable` instance. It also skips types with ambiguous nullability such as `Option (Option α)`, library types under `Std`, `Lean`, `IO`, and `System` outside the supported mappings, and runtime-only types such as `ByteArray`, `Thunk`, and `Task`. Read `skipped` in the generation summary for the reason on each definition.
+The public API skips private definitions, polymorphic functions, indexed inductives, type classes, propositions, higher-order signatures, constructors with type-valued fields, and proof fields without a `Decidable` instance. It also skips types with ambiguous nullability such as `Option (Option α)`, library types under `Std`, `Lean`, `IO`, and `System` outside the supported mappings, and runtime-only types such as `Thunk` and `Task`. Read `skipped` in the generation summary for the reason on each definition.

@@ -22,7 +22,6 @@ final class SkippedTest extends TestCase
             'hidden' => 'private definition',
             'TypeField' => 'type field',
             'Undecidable' => 'no `Decidable` instance',
-            'bytes' => 'unsupported type',
             'thunk' => 'unsupported type',
             'task' => 'unsupported type',
             'library' => 'unsupported type',

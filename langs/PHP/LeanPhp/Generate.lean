@@ -194,6 +194,7 @@ partial def Desc.code (c : RenderCfg) (modelField := false) : Desc → String
   | .bool => descNew "bool"
   | .char => descNew "char"
   | .string => descNew "string"
+  | .bytes => descNew "bytes"
   | .float => descNew "float"
   | .float32 => descNew "float32"
   | .unit => descNew "unit"
@@ -223,7 +224,7 @@ partial def Desc.phpType (c : RenderCfg) (ctor : Bool := false) : Desc → Strin
   | .uint _ | .sint _ | .isize => "int"
   | .fin n => if n ≤ 2 ^ 63 then "int" else "int|\\GMP"
   | .bool => "bool"
-  | .char | .string => "string"
+  | .char | .string | .bytes => "string"
   | .float | .float32 => "float"
   | .unit => "null"
   | .array _ | .list _ | .prod .. => "array"
@@ -290,13 +291,19 @@ partial def Desc.phpDoc (c : RenderCfg) (ctor : Bool := false) (bs : Array (Stri
     | _ => (Desc.foreign ns ident).phpType c ctor
   | d => d.phpType c ctor
 
-def docLines (lines : Array String) : String :=
+def docLines (lines : Array String) (indent := "    ") : String :=
   if lines.isEmpty then ""
-  else if lines.size == 1 then s!"    /** {lines[0]!} */\n"
-  else "    /**\n" ++ String.join (lines.toList.map (s!"     * {·}\n")) ++ "     */\n"
+  else if lines.size == 1 then s!"{indent}/** {lines[0]!} */\n"
+  else indent ++ "/**\n" ++ String.join (lines.toList.map fun line => indent ++ " * " ++ line ++ "\n") ++
+    indent ++ " */\n"
 
 def docText (s : String) : String :=
   s.replace "*/" "* /" |>.replace "\r" " " |>.replace "\n" " " |>.replace "?>" "? >"
+
+def leanDoc (doc? : Option String) : Array String :=
+  match doc? with
+  | none => #[]
+  | some doc => (doc.trimAscii.toString.splitOn "\n").toArray.map docText
 
 def phpArray (items : Array String) : String := s!"[{joinArgs items}]"
 
@@ -422,7 +429,7 @@ def descConstant (c : RenderCfg) (ident : String) : String :=
 
 def emitType (c : RenderCfg) (t : TypeDef) : Except String (Array (String × String) × String) := do
   if t.model.isSome then return (#[], "")
-  let doc := s!"/** Lean `{docText t.pretty}`. */\n"
+  let doc := docLines ((leanDoc t.doc?).push s!"Lean `{docText t.pretty}`.") ""
   let mkCls (name implement body : String) := (name ++ ".php",
     doc ++ s!"final readonly class {name} implements {implement}\n\{\n{body}}\n")
   match t.kind with
@@ -495,7 +502,7 @@ def emitPublicFn (c : RenderCfg) (blockKey? : Option String) (f : PublicFn) (spe
   let prologue := if inputs.isEmpty then "" else
     s!"        $__leanArgs = {marshalClass}::arguments({phpArray inputs});\n"
   if spec then docs := docs.map (·.replace "Lean `" "The Lean body of `")
-  return docLines docs ++
+  return docLines (leanDoc f.sig.doc? ++ docs) ++
     s!"    public static function {if spec then specMethod f else f.method}({joinArgs params}): {result}\n    \{\n{blockCheck blockKey?}{prologue}        return {c.internal}::{resultMethod f}({call});\n    }\n"
 
 /-- The type of `d` in the declaration of a PHP function. -/

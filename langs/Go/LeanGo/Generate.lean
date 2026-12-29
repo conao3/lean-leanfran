@@ -634,6 +634,12 @@ def emitSum (cfg : RenderCfg) (name : String) (vs : Array VariantInfo) (decoder 
     s!"func check{name}(e *leanfran.ValidationError, v {name}) \{\n\tswitch x := v.(type) \{\n{checks}\t}\n\te.Add(\"expected {name}\")\n}\n\n" ++
     s!"func {decoder}(data []byte) ({name}, error) \{\n\t_lfCodecsOnce.Do(_lfBuildCodecs)\n\treturn leanfran.UnmarshalJSON(_lfCodec{name}, data, {quoteGo name})\n}\n\n"
 
+def goDoc (name : String) (doc? : Option String) : String := Id.run do
+  let some doc := doc? | return ""
+  let text := doc.trimAscii.toString.replace "\r" ""
+  let text := if text.startsWith (name ++ " ") then text else name ++ " " ++ text
+  return "// " ++ text.replace "\n" "\n// " ++ "\n"
+
 def emitType (cfg : RenderCfg) (t : TypeDef) : Except String String := do
   let name := t.ident
   let ty := (Desc.named name).go cfg
@@ -650,7 +656,8 @@ def emitType (cfg : RenderCfg) (t : TypeDef) : Except String String := do
         pure (variantDecl cfg name fields v.constructor ++ code, true)
       else
         pure (← emitSum cfg name vs t.decoder.get!, false)
-  return codecDecl name ty (!t.anonymous && t.model.isNone) ++ body ++
+  return codecDecl name ty (!t.anonymous && t.model.isNone) ++
+    (if t.anonymous || t.model.isSome then "" else goDoc name t.doc?) ++ body ++
     if methods then valueMethods name name true else ""
 
 partial def Desc.needsCheck (st : MarshalState) (d : Desc) (seen : List Desc := []) : Bool :=
@@ -703,7 +710,9 @@ def emitPublicFn (cfg : RenderCfg) (f : PublicFn) : Except String String := do
   let mut checks := ""
   for (param, i) in f.sig.params.zipIdx do
     match param with
-    | .world => pure ()
+    | .world =>
+      if let some p := f.target.params[i]? then
+        if liveParam p then args := args.push (zero p.ty)
     | .value name d =>
       let x := s!"a{i}"
       let some p := params[i]? | throw s!"incompatible IR parameters for {f.target.name}"
@@ -742,7 +751,7 @@ def emitPublicFn (cfg : RenderCfg) (f : PublicFn) : Except String String := do
     #[s!"{result.codec cfg}.FromLean({value})"]
   let ready := if cfg.codecs.isEmpty && cfg.state.types.isEmpty then "" else
     "\t_lfCodecsOnce.Do(_lfBuildCodecs)\n"
-  return s!"func {f.ident}({joinArgs binders}) {signature}\{\n{ready}{checkBody}{ownership}{run}{cleanup}{branch}{returnValues output canFail}}\n\n"
+  return goDoc f.ident f.sig.doc? ++ s!"func {f.ident}({joinArgs binders}) {signature}\{\n{ready}{checkBody}{ownership}{run}{cleanup}{branch}{returnValues output canFail}}\n\n"
 
 def RenderCfg.aliases (cfg : RenderCfg) : Aliases :=
   {current := cfg.goPath, aliases := cfg.imports.map fun path => (path, cfg.alias path)}
@@ -862,7 +871,9 @@ def emitValueFn (cfg : RenderCfg) (f : PublicFn) : Except String String := do
   let mut ownership := ""
   for (param, i) in f.sig.params.zipIdx do
     match param with
-    | .world => continue
+    | .world =>
+      if let some p := f.target.params[i]? then
+        if liveParam p then args := args.push (zero p.ty)
     | .value _ d =>
       let x := s!"a{i}"
       let some p := f.target.params[i]? | throw s!"incompatible IR parameters for {f.target.name}"
@@ -912,7 +923,8 @@ def emitValueFn (cfg : RenderCfg) (f : PublicFn) : Except String String := do
     body := body ++ s!"\tfirst, second := leanfran.WrapFieldsIn[{a.valueType cfg}, {b.valueType cfg}](op, {raw})\n"
   let forward := if signature.isEmpty then "" else "return "
   let wrapper := s!"func (lfHandle) {f.ident}({joinArgs binders}) {signature}\{\n\t{forward}lfScopedHandle\{}.{f.ident}({joinArgs forwarded})\n}\n\n"
-  return wrapper ++ s!"func (api lfScopedHandle) {f.ident}({joinArgs binders}) {signature}\{\n{prepare}{ownership}{run}{io}{body}{returnValues output canFail}}\n\n"
+  let doc := goDoc f.ident f.sig.doc?
+  return doc ++ wrapper ++ doc ++ s!"func (api lfScopedHandle) {f.ident}({joinArgs binders}) {signature}\{\n{prepare}{ownership}{run}{io}{body}{returnValues output canFail}}\n\n"
 
 def usesQualifier (source qualifier : String) : Bool := Id.run do
   let mut plain := ""
@@ -935,8 +947,9 @@ def packageSource (cfg : RenderCfg) (mod : Name) (pkg generatorVersion body : St
     ("", "github.com/conao3/leanfran-go/rt", "rt"),
     ("", "github.com/conao3/leanfran-go/schema", "schema")] ++
     cfg.imports.map (fun path => (cfg.alias path, path, cfg.alias path))
+  let code := "\n".intercalate ((body.splitOn "\n").filter fun line => !line.startsWith "//")
   let imports := aliases.filterMap fun (alias, path, qualifier) =>
-    if usesQualifier body qualifier then some <|
+    if usesQualifier code qualifier then some <|
       if alias.isEmpty then quoteGo path else s!"{alias} {quoteGo path}"
     else none
   let imports := if body.startsWith "//go:embed " then #["_ \"embed\""] ++ imports else imports

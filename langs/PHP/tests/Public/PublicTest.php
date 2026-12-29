@@ -10,6 +10,7 @@ use App\Lean\Pricing\DiscountLimited;
 use App\Lean\Pricing\DiscountNone;
 use App\Lean\Pricing\DiscountPercent;
 use App\Lean\Pricing\Packed;
+use App\Lean\Pricing\Packet;
 use App\Lean\Pricing\PairNatBool;
 use App\Lean\Pricing\Pricing;
 use App\Lean\Pricing\Range;
@@ -24,6 +25,37 @@ use PHPUnit\Framework\TestCase;
 
 final class PublicTest extends TestCase
 {
+    public function testBinaryPayload(): void
+    {
+        $bytes = "\0\x80\xff";
+        self::assertSame($bytes, Pricing::readBytes($bytes));
+        self::assertSame('', Pricing::readBytes(''));
+        $packet = Pricing::packetEcho(new Packet($bytes));
+        self::assertSame('{"payload":[0,128,255]}', $packet->toJson());
+        self::assertSame($bytes, Packet::fromJson($packet->toJson())->payload);
+        self::assertSame('', Packet::fromArray(['payload' => []])->payload);
+        self::assertSame(
+            ['type' => 'array', 'items' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 255]],
+            Packet::jsonSchema()['properties']['payload'],
+        );
+        foreach (['[-1]', '[256]', '["1"]', '[true]', '[1.5]', '"text"'] as $invalid) {
+            try {
+                Packet::fromJson('{"payload":' . $invalid . '}');
+                self::fail('Accepted ' . $invalid);
+            } catch (ValidationError $e) {
+                self::assertNotEmpty($e->issues);
+            }
+        }
+        self::assertStringContainsString(
+            'a * / delimiter',
+            (string) new ReflectionClass(Packet::class)->getDocComment(),
+        );
+        self::assertStringContainsString(
+            'Preserves * /',
+            (string) new ReflectionMethod(Pricing::class, 'readBytes')->getDocComment(),
+        );
+    }
+
     public function testPricing(): void
     {
         self::assertSame(1800, Pricing::total([1200, 800], new DiscountPercent(10)));

@@ -2,6 +2,7 @@ import Lean.Data.Json
 
 namespace LeanGoTest.Public
 
+/-- holds ordered bounds. -/
 structure Range where
   lo : Nat
   hi : Nat
@@ -52,6 +53,10 @@ def biggerEcho (b : Bigger) : Bigger := b
 def uintEcho (n : UInt64) : UInt64 := n
 def unitEcho (_ : Unit) : Unit := ()
 def listEcho (n : List UInt32) : List UInt32 := n
+/-- returns the given bytes.
+The caller has no buffers to keep in sync. -/
+def readBytes (payload : ByteArray) : BaseIO ByteArray := pure payload
+
 def byteEcho (b : ByteArray) : ByteArray := b
 def rangeEcho (r : Range) : Range := r
 def arrEcho (r : Array Range) : Array Range := r
