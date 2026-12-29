@@ -1,46 +1,22 @@
 # Leanfran mutation audit
 
-From the repository root, run the following commands with Lean 4.37.1 and
-leanassay v0.4.0. In Codex Cloud, run `nix-cloud-inputs inputs` first.
+Run the mutation audit from the repository root:
 
 ```sh
-nix develop .#compiler --command lake -d audit build --wfail
-python3 maint/check-docs.py
+make audit
 ```
 
-Lake fetches the pinned packages on the first build. The relative symlinks
-let Leanassay recover the original Lean sources beside the audit package
-when it elaborates a mutant. Keep the links intact when checking out the
-repository. Lake builds each module under `Audit/` independently because
-generated sampler instances can have the same names across models.
+Or run Lake directly inside the compiler shell:
 
-## Finding in the TypeScript model
-
-With only the model's own theorems, `#assay Ts.abs` reports one HOLE.
-The mutant `fun _ => default` returns zero for every integer.
-`Ts.abs_nonneg` requires only a nonnegative result, which zero satisfies
-for every input. The reported witness is `a = 1`, where the model returns
-one and the mutant returns zero. Of eight mutants, four were killed, two
-were equivalent on the sampled inputs and one failed to elaborate.
-
-`Audit/TypeScript.lean` proves `abs_magnitude` against `Int.natAbs`.
-It specifies the magnitude for both signs and kills the constant-zero
-mutant. To reproduce the baseline, run the following in a separate Lean
-file in the audit package with `lake env lean`.
-
-```lean
-import Leanassay
-import LeanTsLib.Ts
-
-#assay Ts.abs
+```sh
+nix develop .#compiler -c lake -d audit build --wfail
 ```
 
-## Coverage and results
+Lake fetches the pinned packages on the first build. The relative symlinks let Leanassay locate the original Lean sources beside the `audit/` package when elaborating mutants. Lake builds each module under `Audit/` independently so generated sampler instances stay isolated per model.
 
-The suite covers selected pure functions in nine models. The synthesis
-checks use audit-local theorems for SQL conversions and character safety,
-DynamoDB comparison rewrites and range bounds, and Verilog width and
-operand rules. The scalar sort check enumerates all five SQL scalar types.
+## Coverage
+
+The suite audits pure model and synthesis functions across nine targets. Synthesis checks prove audit-local theorems for SQL conversions and character safety, DynamoDB comparison rewrites and range bounds, and Verilog width and operand rules. The SQL scalar sort check enumerates all five SQL scalar types.
 
 | Model | Functions | Killed | Equivalent | Stillborn |
 | --- | --- | ---: | ---: | ---: |
@@ -55,19 +31,6 @@ operand rules. The scalar sort check enumerates all five SQL scalar types.
 | Zig | checked, uDiv, uMod | 16 | 0 | 2 |
 | Total | 30 functions | 236 | 2 | 4 |
 
-All 18 assays report zero holes, untested mutants and timeouts. All 58
-clauses have at least one input satisfying their hypotheses. Equivalent
-means agreement on the inputs compared. Stillborn mutants failed to
-elaborate at the required type. Neither category counts as killed.
+All assays report zero holes, zero untested mutants, and zero timeouts. Equivalent mutants agree on all compared inputs, and stillborn mutants fail to elaborate at the required type.
 
-The existing Clojure, Dart integer division, TypeScript range and membership,
-and C# unsigned division theorems alone kill every generated mutant for
-those functions. For Dart, the two null checks are combined in one theorem
-over optional integers. The original none case alone killed no mutant.
-
-The C# and Zig success lemmas specialize the models' generic theorems to
-bytes. The Swift arithmetic lemmas apply the model's theorems directly to
-the concrete operations on Int. Using only the Arithmetic projections left
-four mutants untested. For checked conversions, successful in-range samples
-alone miss changes at the endpoints. The byte checks include -1, 0, 255 and
-256 to cover both endpoints and overflow on either side.
+Clojure, TypeScript, Dart integer division, and C# unsigned division theorems kill every generated mutant directly from the model libraries. Dart null checks combine `some` and `none` in one theorem over optional integers. C# and Zig checked-conversion lemmas specialize generic bounds to bytes (`-1`, `0`, `255`, `256`) to test both endpoints and overflow on either side, and Swift arithmetic lemmas apply the model theorems to concrete `Int` operations.

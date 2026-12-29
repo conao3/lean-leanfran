@@ -164,4 +164,7 @@ theorem range_succ (a b : Int) (h : a ≤ b) : range a (b + 1) = range a b ++ [b
 theorem abs_nonneg (a : Int) : 0 ≤ abs a := by
   unfold abs; split <;> omega
 
+theorem abs_natAbs (a : Int) : abs a = (a.natAbs : Int) := by
+  unfold abs; split <;> omega
+
 end Ts
