@@ -94,6 +94,7 @@ inductive TypeKind where
 
 structure TypeDef where
   lean : Name
+  doc? : Option String
   pkg : String
   ident : String
   kind : TypeKind
@@ -269,7 +270,8 @@ private partial def namedDesc (c : Name) (t : Lean.Expr) (alias? : Option Name) 
   let kind := if record then .record vs[0]!
     else if vs.all (fun v => v.fields.isEmpty && v.proofs.isEmpty) then .enumeration vs else .sum vs
   if vs.isEmpty then throwError "unsupported type `{t}` without constructors"
-  modify fun s => { s with types := s.types.push { lean := source, pkg := package, ident, kind, subtype := c == ``Subtype, external } }
+  let doc? ← Lean.findDocString? env source
+  modify fun s => { s with types := s.types.push { doc?, lean := source, pkg := package, ident, kind, subtype := c == ``Subtype, external } }
   return d
 
 end
@@ -285,6 +287,7 @@ def PublicSig.effectful (sig : PublicSig) : Bool :=
 
 structure PublicFn where
   source : Name
+  doc? : Option String
   ident : String
   target : Decl
   sig : PublicSig
@@ -329,7 +332,8 @@ private def readPublic (types roots : Array Name) : MarshalM PublicModule := do
       let sig ← publicSig source target
       let ident := choose (publicFunction cfg.strip source) names.contains
       names := names.insert ident
-      functions := functions.push { source, ident, target, sig }
+      let doc? ← Lean.findDocString? env source
+      functions := functions.push { doc?, source, ident, target, sig }
     catch e =>
       setEnv env
       set saved
@@ -348,7 +352,7 @@ def PublicModule.bridge (m : PublicModule) (spec : Name) : MetaM (PublicModule �
   let some target := IR.findEnvDecl (← getEnv) spec | throwError "no IR for {spec}"
   let (sig, state) ← ((publicSig spec target).run m.state).run m.cfg
   if state.deciders.size != m.state.deciders.size || sig.effectful then throwError "no function replaces {spec}"
-  return ({ m with state }, { source := spec, ident := "", target, sig })
+  return ({ m with state }, { source := spec, doc? := none, ident := "", target, sig })
 
 def shareTypes (pkg : String) (state : MarshalState) (shared : SharedTypes) : SharedTypes := Id.run do
   let mut names := shared.names

@@ -7,7 +7,7 @@ defmodule Leanfran.Version do
 
   @doc "The version of the generated code."
   @spec generator_version() :: pos_integer()
-  def generator_version, do: 1
+  def generator_version, do: 2
 
   @doc "The version of Lean."
   @spec lean_version() :: String.t()

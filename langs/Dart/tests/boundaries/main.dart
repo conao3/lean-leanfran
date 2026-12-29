@@ -734,7 +734,7 @@ void schemas() {
 }
 
 void main() {
-  check(Lean.version.isNotEmpty && Lean.generatorVersion == '1', 'Lean');
+  check(Lean.version.isNotEmpty && Lean.generatorVersion == '2', 'Lean');
   characters();
   bytes();
   options();

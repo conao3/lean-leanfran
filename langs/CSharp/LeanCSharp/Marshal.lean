@@ -4,6 +4,14 @@ open Lean Lean.IR Leanfran.Marshal
 
 namespace LeanCSharp
 
+private def docComment (doc? : Option String) : String :=
+  match doc? with
+  | none => ""
+  | some doc =>
+    let text := doc.trimAscii.toString.crlfToLf.replace "\r" "\n"
+    let xml := ((text.replace "&" "&amp;").replace "<" "&lt;").replace ">" "&gt;"
+    "/// <summary>" ++ xml.replace "\n" "\n/// " ++ "</summary>\n"
+
 private def rt (name : String) := "global::Leanfran." ++ name
 
 private def array (xs : Array String) := "[" ++ joinArgs xs ++ "]"
@@ -270,8 +278,8 @@ def specSource (owner : String) (state : MarshalState) (ir : Emit.Output) (spec 
 /-- The public types and functions, for the body of the generated class. The functions of a Lean block check it first. -/
 def publicSource (owner : String) (m : PublicModule) (ir : Emit.Output) (embedded := false) : String :=
   let r : Context := { owner, state := m.state, ir }
-  let types := (m.state.types.filter (!·.external)).map r.typeSource
-  let api := String.join (types ++ m.functions.map (r.function embedded)).toList
+  let types := (m.state.types.filter fun t => !t.external).map fun t => docComment t.doc? ++ r.typeSource t
+  let api := String.join (types ++ m.functions.map (fun f => docComment f.doc? ++ r.function embedded f)).toList
   indented api
 
 end LeanCSharp

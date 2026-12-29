@@ -137,6 +137,8 @@ Console.WriteLine(Shop.LineItem.JsonSchema());
 
 ## Generated code
 
+Lean docstrings (`/-- ... -/`) on public functions and types appear as XML documentation comments inside `<summary>`.
+
 `sync` writes `_Lean/RangeCheck.g.cs` beside the source file. The project compiles it like its other sources, and its settings for nullable references, warnings and overflow do not change the behavior of the generated code. Commit the generated file, `leanfran.manifest.json`, and `leanfran.lock`.
 
 At its first use, a generated class compares the hash of its block with the `Lean.Block` literals in the IL of the assembly. It throws `StaleException` if you edited the block and built the project without `sync`. The check does not need the source files. `LEANFRAN_AUTO_SYNC=1` runs `sync` once instead, with `LEANFRAN_CLI` or the `leanfran` on `PATH`. The running process still executes the previously compiled code, so rebuild the project.

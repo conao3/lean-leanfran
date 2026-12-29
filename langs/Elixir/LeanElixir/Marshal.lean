@@ -7,6 +7,13 @@ open Lean Lean.IR Leanfran.Marshal
 
 namespace LeanElixir
 
+private def docAttribute (attr : String) (doc? : Option String) (description : String) : String :=
+  match doc? with
+  | none => "  @" ++ attr ++ " \"" ++ description ++ "\"\n"
+  | some doc =>
+    let lines := doc.trimAscii.toString.splitOn "\n"
+    "  @" ++ attr ++ " \"\"\"\n" ++ String.join (lines.map fun s => "  " ++ escape s ++ "\n") ++ "  \"\"\"\n"
+
 private def list (xs : Array String) := "[" ++ joinArgs xs ++ "]"
 
 private def tuple (xs : Array String) := "{" ++ joinArgs xs ++ "}"
@@ -77,8 +84,8 @@ private def Context.variant (c : Context) (host : String) (v : Variant) : String
 
 private def quoted (n : Name) : String := escape s!"`{n}`"
 
-private def defModule (name doc body : String) : String :=
-  s!"defmodule {name} do\n  @moduledoc \"{doc}\"\n{body}end\n\n"
+private def defModule (name doc body : String) (doc? : Option String := none) : String :=
+  s!"defmodule {name} do\n" ++ docAttribute "moduledoc" doc? doc ++ body ++ "end\n\n"
 
 private def structure_ (v : Variant) : String :=
   let keys := list (v.fields.map (s!":{·.ident}"))
@@ -121,12 +128,12 @@ private def Context.typeSource (c : Context) (t : TypeDef) : String :=
       ",\n".intercalate (variants.toList.map ("       " ++ ·)) ++ "\n     ]}\n  end\n"
   let doc := s!"The Lean type {quoted t.lean}."
   match t.kind with
-  | .record v => defModule type doc <| structure_ v ++ newFunction type t.subtype ++ valueFunctions type "nil" ++
+  | .record v => defModule type doc (doc? := t.doc?) <| structure_ v ++ newFunction type t.subtype ++ valueFunctions type "nil" ++
       readFunctions type ++ describe ":record" #[c.variant (tuple #[":struct", type]) v]
   | .enumeration vs | .sum vs =>
     let kind := if t.kind matches .enumeration _ then ":enum" else ":sum"
     let types := vs.toList.map fun v => if v.fields.isEmpty then s!":{v.ident}" else s!"{type}.{v.ident}.t()"
-    let base := defModule type doc <| s!"  @type t :: {" | ".intercalate types}\n\n" ++ valueFunctions type "nil" ++
+    let base := defModule type doc (doc? := t.doc?) <| s!"  @type t :: {" | ".intercalate types}\n\n" ++ valueFunctions type "nil" ++
       readFunctions type ++ describe kind (vs.map fun v => c.variant (host v) v)
     let modules := (vs.filter (!·.fields.isEmpty)).map fun v =>
       defModule s!"{type}.{v.ident}" s!"The constructor `{escape v.name}` of the Lean type {quoted t.lean}." <|
@@ -151,7 +158,7 @@ private def Context.functionSource (c : Context) (f : PublicFn) : String := Id.r
   let value := if f.sig.io then s!"{codec}.unwrap({call}, &{c.function ``IO.Error.toString}/1)"
     -- A definition of the module can have the name of a function of `Kernel`.
     else if f.sig.est then s!":erlang.element(2, {call})" else call
-  return s!"  @doc \"The Lean definition {quoted f.source}.\"\n" ++
+  return docAttribute "doc" f.doc? s!"The Lean definition {quoted f.source}." ++
     s!"  @spec {f.ident}({joinArgs specs}) :: {f.sig.result.spec}\n  def {f.ident}({joinArgs params}) do\n" ++
     s!"    Leanfran.RT.scope(fn ->\n{checks}      {codec}.decode({c.desc f.sig.result}, {value})\n    end)\n  end\n"
 

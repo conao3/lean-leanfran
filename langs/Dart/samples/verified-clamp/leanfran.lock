@@ -4,7 +4,7 @@
   "languages": {
     "dart": {
       "inputs": {
-        "compiler": "1/4.37.1",
+        "compiler": "2/4.37.1",
         "library": "6a1e7159315de88031bffe34254b41f3a3ca2056aa29b80564fa32c381dc9a42",
         "host": "c4ce524f2d361f058545092c6112bc743a285e1f706db2ae7ec77b1fd3fbd56f",
         "proofs": "fbd451edcf1301d5988b42acc53fb0a9cdc0eceaf735c97e83bd898f4bb616d7"

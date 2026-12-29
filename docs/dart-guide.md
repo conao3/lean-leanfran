@@ -212,6 +212,8 @@ Structures and inductive types have `toJson()`, `fromJson(text)` and `jsonSchema
 
 ## Generated code
 
+Lean docstrings (`/-- ... -/`) on public functions and types appear as `///` documentation comments.
+
 Each Lean module becomes one library. It has the public types and an `abstract final class` with the functions, such as `Facts` for the block `facts`. Commit the generated files with your sources.
 
 The members `$codec`, `$shape` and `$fields` of the generated types and the library `package:leanfran/rt.dart` are internal to generated code. Use the constructors, the functions, `toJson`, `fromJson` and `jsonSchema` instead.

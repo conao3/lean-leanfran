@@ -9,6 +9,7 @@ export LEANFRAN_TEST_VALUE='value é$'
 unset LEANFRAN_TEST_ABSENT
 
 dart_generate Vectors "$work"
+grep -Fq '/// Include automatic cases.' "$work/Vectors.dart"
 cat >"$work/diff.dart" <<'DART'
 import 'dart:io';
 import 'package:leanfran/rt.dart' as rt;

@@ -9,7 +9,7 @@ defmodule Leanfran.RTTest do
 
   test "the versions agree" do
     assert Leanfran.Version.version() == to_string(Application.spec(:leanfran, :vsn))
-    assert Leanfran.Version.generator_version() == 1
+    assert Leanfran.Version.generator_version() == 2
     assert Leanfran.Version.lean_version() == "4.37.1"
   end
 

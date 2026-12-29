@@ -8,7 +8,7 @@ open Leanfran.Module
 
 namespace LeanCSharp
 
-def generatorVersion := "1"
+def generatorVersion := "2"
 
 /-- The Lean block that the code comes from. -/
 structure Block where

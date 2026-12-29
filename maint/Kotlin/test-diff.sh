@@ -49,6 +49,7 @@ stdlib=$(dirname "$(readlink -f "$(command -v kotlinc)")")/../lib/kotlin-stdlib.
 [[ -f $stdlib ]] || fail "no kotlin-stdlib.jar beside kotlinc: $stdlib"
 
 generate Vectors "$out/vectors" count size byte renderSize renderByte
+grep -rFq ' * Treat /&#42; and *&#47; as text.' "$out/vectors"
 generate Wide "$out/vectors" words wideCall wideClosure chain deep literalSize literalByte literalHash
 generate Panics "$out/vectors" panics
 generate Externs "$out/externs" count size byte

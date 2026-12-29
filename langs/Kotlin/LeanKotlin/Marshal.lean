@@ -207,6 +207,14 @@ private def Context.companion (r : Context) (level : Nat) (t : TypeDef) (type : 
       (line (level + 2) r.entry ++ line (level + 2) "return codec.fromJson(text)") ++ "\n" ++
     line (level + 1) "public fun jsonSchema(target: Lf_String = \"draft-2020-12\"): Lf_String = codec.jsonSchema(target)")
 
+private def docComment (doc? : Option String) : String :=
+  match doc? with
+  | none => ""
+  | some doc =>
+    let text := doc.trimAscii.toString.crlfToLf.replace "\r" "\n"
+    let safe := (text.replace "*/" "*&#47;").replace "/*" "/&#42;"
+    line 1 "/**" ++ String.join ((safe.splitOn "\n").map fun s => line 1 (" * " ++ s)) ++ line 1 " */"
+
 private def Context.typeSource (r : Context) (t : TypeDef) : String :=
   let type := r.alias t.pkg t.ident
   let companion := r.companion 2 t type
@@ -338,7 +346,8 @@ def publicSource (owner : String) (m : PublicModule) (ir : Emit.Output) (errorTe
     if i % 200 == 0 then holders := holders ++ "\n" ++ line 1 s!"private object Codecs{i / 200} \{"
     holders := holders ++ line 2 s!"@Lf_JvmField val c{i}: Lf_LeanCodec<{r.type d false}> = {r.createCodec d}"
     if i % 200 == 199 || i + 1 == codecs.size then holders := holders ++ line 1 "}"
-  let members := own.map r.typeSource ++ m.functions.map (r.function ·) ++ specs ++ bridges
+  let members := own.map (fun t => docComment t.doc? ++ r.typeSource t) ++
+    m.functions.map (fun f => docComment f.doc? ++ r.function f) ++ specs ++ bridges
   return {imports, code := "\n".intercalate members.toList ++ holders}
 
 end LeanKotlin

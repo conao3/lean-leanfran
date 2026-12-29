@@ -86,6 +86,8 @@ Use `try Pricing.LineItem.fromJson(text)` to decode a record and `item.toJson()`
 
 ## Generated code
 
+Lean docstrings (`/-- ... -/`) on public functions and types appear as `///` documentation comments.
+
 SwiftPM compiles `Sources/Example/_Lean/RangeCheck.swift` in the same target as the block. At first use the wrapper checks the source hash when the source file is present and throws `StaleError` if the block changed. Deployed binaries run without the source tree. `LEANFRAN_AUTO_SYNC=1` opts into one sync attempt using `LEANFRAN_CLI` or `leanfran`. The process continues with the Swift code that it was built with and writes `leanfran: regenerated the Lean block <name>; the generated code takes effect when the program is built again` to the standard error, so rebuild to pick up the changed Swift code. A build with the compilation condition `LEANFRAN_NO_FRESHNESS` (`swift build -Xswiftc -DLEANFRAN_NO_FRESHNESS`) leaves the check out of the `Leanfran` module, for a release whose generated code `leanfran --lang swift status` has checked.
 
 The runtime keeps scalars unboxed and reuses uniquely owned buffers. Self tail calls use loops and mutual tail calls use a trampoline. Ordinary recursion can still consume stack space.

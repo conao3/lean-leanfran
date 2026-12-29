@@ -93,6 +93,7 @@ inductive TypeKind where
 
 structure TypeDef where
   lean : Name
+  doc? : Option String
   uri : String
   ident : String
   kind : TypeKind
@@ -249,7 +250,8 @@ private partial def namedDesc (c : Name) (t : Lean.Expr) (alias? : Option Name) 
           constants := constants.push {v with ident := name}
         pure (.enumeration constants)
       else pure (.sum vs)
-  modify fun s => {s with types := s.types.push {lean := source, uri, ident, kind}}
+  let doc? ← Lean.findDocString? env source
+  modify fun s => {s with types := s.types.push {doc?, lean := source, uri, ident, kind}}
   return d
 
 end
@@ -268,6 +270,7 @@ def PublicSig.effectful (sig : PublicSig) : Bool :=
 
 structure PublicFn where
   source : Name
+  doc? : Option String
   ident : String
   target : Decl
   sig : PublicSig
@@ -306,7 +309,8 @@ private def readPublic (facade : String) (types roots : Array Name) : MarshalM P
       let sig ← publicSig source target
       let ident := choose (functionName cfg.strip source) fun x =>
         (facade :: reservedWords ++ objectMembers).contains x || functions.any (·.ident == x)
-      functions := functions.push {source, ident, target, sig}
+      let doc? ← Lean.findDocString? env source
+      functions := functions.push {doc?, source, ident, target, sig}
     catch e =>
       setEnv env
       set saved

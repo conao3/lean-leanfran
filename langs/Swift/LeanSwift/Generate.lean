@@ -8,7 +8,7 @@ open Leanfran.Module
 
 namespace LeanSwift
 
-def generatorVersion := "2"
+def generatorVersion := "3"
 
 structure Options where
   alias? : Option String := none

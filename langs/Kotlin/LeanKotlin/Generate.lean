@@ -11,7 +11,7 @@ open Leanfran Leanfran.Module
 
 namespace LeanKotlin
 
-def generatorVersion : String := "1"
+def generatorVersion : String := "2"
 
 structure Options where
   facade : String := ""

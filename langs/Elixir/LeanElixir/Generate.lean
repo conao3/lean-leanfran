@@ -8,7 +8,7 @@ open Leanfran.Module
 
 namespace LeanElixir
 
-def generatorVersion := "1"
+def generatorVersion := "2"
 
 def validPath (path : String) : Bool :=
   !path.startsWith "Elixir." && path != "Elixir" &&

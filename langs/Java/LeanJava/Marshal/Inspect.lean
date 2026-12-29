@@ -115,6 +115,7 @@ inductive TypeKind where
 
 structure TypeDef where
   lean : Name
+  doc? : Option String
   pkg : String
   ident : String
   kind : TypeKind
@@ -281,7 +282,8 @@ private partial def namedDesc (c : Name) (t : Lean.Expr) (alias? : Option Name) 
   for v in vs do
     if v.fields.foldl (fun n f => n + f.desc.slots) 0 > 254 then
       throwError "Java record constructor parameter slot limit (254)"
-  modify fun s => { s with types := s.types.push { lean := source, pkg := package, ident, kind, external } }
+  let doc? ← Lean.findDocString? env source
+  modify fun s => { s with types := s.types.push { doc?, lean := source, pkg := package, ident, kind, external } }
   return d
 
 end
@@ -297,6 +299,7 @@ def PublicSig.effectful (sig : PublicSig) : Bool :=
 
 structure PublicFn where
   source : Name
+  doc? : Option String
   ident : String
   target : Decl
   sig : PublicSig
@@ -346,7 +349,8 @@ private def readPublic (types roots : Array Name) (facade : String) : MarshalM P
       let ident := choose (publicMethod cfg.strip source)
         (fun x => methodNames.contains x || (reservedNames ++ recordAccessors).contains x)
       methodNames := methodNames.insert ident
-      functions := functions.push { source, ident, target, sig }
+      let doc? ← Lean.findDocString? env source
+      functions := functions.push { doc?, source, ident, target, sig }
     catch e =>
       setEnv env
       set saved
