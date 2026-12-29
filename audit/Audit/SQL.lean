@@ -23,7 +23,10 @@ theorem plain_limits :
 #assay isPlainChar using plain_iff plain_limits
 
 theorem scalar_sort (s : BoundaryScalar) :
-    s.sort = (if s = .bool then .bool else if s = .string then .string else .int) := by
+    s.sort = (match s with
+      | .bool => .bool
+      | .string | .enumeration .. => .string
+      | _ => .int) := by
   cases s <;> rfl
 
 #assay BoundaryScalar.sort using scalar_sort
