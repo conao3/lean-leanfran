@@ -47,11 +47,43 @@ describe("leanfran MCP server", () => {
     const names = (Array.isArray(tools) ? tools : []).map((t) => asRecord(t)["name"])
     expect(names).toEqual([
       "leanfran_doctor",
+      "leanfran_generate",
+      "leanfran_config_check",
       "leanfran_status",
       "leanfran_sync",
       "leanfran_check",
       "leanfran_counterexample",
     ])
+  })
+
+  test("generation and configuration tools pass project options and parse summaries", async () => {
+    const workDir = mkdtempSync(join(tmpdir(), "leanfran-mcp-generate-"))
+    try {
+      const fake = join(workDir, "leanfran")
+      writeFileSync(fake, '#!/usr/bin/env sh\nprintf \'{"lang_args":"%s"}\\n\' "$*"\n', "utf8")
+      chmodSync(fake, 0o755)
+      process.env["LEANFRAN_CLI"] = fake
+
+      for (const [name, args, command] of [
+        ["leanfran_generate", {}, "generate"],
+        [
+          "leanfran_generate",
+          { check: true, only: "typescript" },
+          "generate --check --only typescript",
+        ],
+        ["leanfran_config_check", {}, "config check"],
+      ] as const) {
+        const response = await callTool(name, { ...args, dir: workDir })
+        expect(response.isError).toBe(false)
+        const result = asRecord(JSON.parse(response.content[0].text))
+        expect(result["parsed"]).toEqual({ lang_args: `${command} --dir ${workDir} --output json` })
+      }
+      for (const args of [{ check: "true" }, { only: "" }, { dir: false }]) {
+        expect((await callTool("leanfran_generate", args)).isError).toBe(true)
+      }
+    } finally {
+      rmSync(workDir, { recursive: true, force: true })
+    }
   })
 
   test("accepts all 16 backend languages across schemas, compiler tools, and test runners, and rejects unknown languages", async () => {
@@ -77,7 +109,8 @@ describe("leanfran MCP server", () => {
     expect([...VALID_LANGS]).toEqual(expectedLangs)
 
     for (const tool of MCP_TOOLS) {
-      if (tool.name === "leanfran_doctor") continue
+      if (["leanfran_doctor", "leanfran_generate", "leanfran_config_check"].includes(tool.name))
+        continue
       const props = asRecord(tool.inputSchema["properties"])
       const langProp = asRecord(props["lang"])
       expect(langProp["enum"]).toEqual(expectedLangs)

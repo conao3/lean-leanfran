@@ -136,6 +136,8 @@ export function jsonSchemaOf(root: TypeDesc, target: string): Js {
         return { type: "integer", minimum: 0 }
       case "int":
         return { type: "integer" }
+      case "bytes":
+        return { type: "array", items: gen({ kind: "uint", bits: 8 }) }
       case "uint":
         return d.bits === 64
           ? decimalString({})

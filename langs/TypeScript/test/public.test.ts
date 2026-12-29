@@ -45,6 +45,7 @@ describe("exports", () => {
       "LocalEvent",
       "LocalOp",
       "Names",
+      "Packet",
       "PairBoolNat",
       "PairNatBool",
       "Percent",
@@ -58,7 +59,9 @@ describe("exports", () => {
       "Tree",
       "WrapLeanTsTestPublicLocalOp",
       "answer",
+      "appendByte",
       "applyDiscount",
+      "baseCount",
       "big",
       "bump",
       "bytesOf",
@@ -112,6 +115,32 @@ describe("exports", () => {
   })
 })
 
+test("ByteArray and BaseIO use native byte values and JSON arrays", () => {
+  const packet = S.parse(P.Packet, '{"payload":[0,255]}')
+  expect(packet.payload).toBeInstanceOf(Uint8Array)
+  expect(P.appendByte(packet, 42)).toEqual(Uint8Array.of(0, 255, 42))
+  expect(P.baseCount()).toBe(42n)
+  expect(issuesOf(() => call(P.appendByte, { payload: [0] }, 1))[0]?.path).toEqual(["p", "payload"])
+  expect(S.toJSON(P.Packet, packet)).toEqual({ payload: [0, 255] })
+  expect(S.stringify(S.ByteArray, packet.payload)).toBe("[0,255]")
+  for (const x of [-1, 256, 0.5, "1"]) {
+    expect(issuesOf(() => S.fromJSON(P.Packet, { payload: [0, x] }))[0]?.path).toEqual([
+      "payload",
+      1,
+    ])
+  }
+  expect(S.ByteArray["~standard"].jsonSchema.input({ target: "draft-07" })).toMatchObject({
+    type: "array",
+    items: { type: "integer", minimum: 0, maximum: 255 },
+  })
+})
+
+test("JSDoc includes Lean documentation and escapes comment terminators", () => {
+  const src = readText("public.ts")
+  expect(src).toContain("/** A packet with a byte payload.")
+  expect(src).toContain("/** Append a byte. The sequence *\\/ ends")
+})
+
 describe("summary", () => {
   test("the skipped definitions and why", () => {
     const summaries: unknown = JSON.parse(readText("public.summary.json"))
@@ -150,7 +179,7 @@ describe("summary", () => {
         { lean: "LeanTsTest.Public.Small", name: "Small" },
       ]),
     )
-    expect(Reflect.get(Object(Reflect.get(Object(summary), "data")), "types")).toHaveLength(24)
+    expect(Reflect.get(Object(Reflect.get(Object(summary), "data")), "types")).toHaveLength(25)
   })
 
   test("omits unused Obj type imports for scalar modules naming Obj and escapes runtimePath", () => {

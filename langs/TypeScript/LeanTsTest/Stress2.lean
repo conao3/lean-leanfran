@@ -9,6 +9,7 @@ namespace LeanTsTest.Stress2
 
 def baProg : IO Unit := do
   let s := "héllo, 世界!"
+  IO.println (String.fromUTF8! ("a\uFEFFb".toUTF8.extract 1 5))
   let bytes := s.toUTF8
   IO.println s!"utf8 size = {bytes.size}"
   let back := String.fromUTF8! bytes
