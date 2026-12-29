@@ -45,6 +45,13 @@ def checkOutputs (ctx : Context) (scan : Scan) : IO (Except Failure Unit) := do
 private def sorted (files : Array String) : Array String :=
   files.toList.eraseDups.toArray.qsort (· < ·)
 
+private def claim (owners : Std.HashMap String String) (path owner : String) :
+    Except Failure (Std.HashMap String String) := do
+  let key := "/".intercalate ((path.splitOn "/").filter (fun part => part != "."))
+  if let some previous := owners[key]? then
+    throw (.content s!"duplicate destination {path} from {previous} and {owner}")
+  return owners.insert key owner
+
 private def install (backend : Backend) (ctx : Context) (state : backend.State) (scan : Scan)
     (supports : Array (String × String)) (done : Result) (blocks later : Array Block) : ExceptT Failure IO Result := do
   let isLater := fun (name : String) => later.any (·.name == name)
@@ -55,13 +62,35 @@ private def install (backend : Backend) (ctx : Context) (state : backend.State) 
   let mut placements : Array Install.Placement := #[]
   let mut blockFiles : Std.HashMap String (Array String) := .ofList done.blockFiles.toList
   let mut languageFiles : Array String := #[]
+  let mut owners : Std.HashMap String String := {}
+  owners ← ofExcept (claim owners Manifest.fileName "manifest")
+  owners ← ofExcept (claim owners Verify.lockName "lock")
+  for g in all do
+    let some block := scan.blocks.find? (fun b => b.name == g.block)
+      | throw (.environment s!"unknown generated block {g.block}")
+    for file in g.files do
+      owners ← ofExcept (claim owners (join block.output.dirPath file) s!"block {block.name}")
   for g in generated do
     let some block := scan.blocks.find? (·.name == g.block) | continue
     for file in g.files do
       let path := join block.output.dirPath file
       placements := placements.push {path, content := .file (g.stage / file)}
       blockFiles := blockFiles.insert block.name ((blockFiles.getD block.name #[]).push path)
-  for file in scan.files ++ extra do
+  let mut exports : Std.HashMap String String := {}
+  if let some dir := ctx.settings.exportDir? then
+    for block in scan.blocks do
+      let path := Manifest.exportPath dir block
+      owners ← ofExcept (claim owners path s!"Lean export of {block.name}")
+      if isLater block.name then continue
+      let header : Header := {lang := backend.lang, generator := backend.generatorVersion, module? := some block.module}
+      let text := s!"-- {header.text}\n" ++ block.prelude ++ block.text ++ block.postlude
+      exports := exports.insert block.name (sha256 text)
+      placements := placements.push {path, content := .text text}
+      let files := blockFiles.getD block.name #[]
+      unless files.contains path do blockFiles := blockFiles.insert block.name (files.push path)
+  for (file, i) in (scan.files ++ extra).zipIdx do
+    let source := if i < scan.files.size then "scan.files" else "extra"
+    owners ← ofExcept (claim owners file.path s!"{source} ({file.block.getD backend.lang})")
     if file.block.any isLater then continue
     let content := match file.source with
       | some source => Install.Content.file source
@@ -100,6 +129,7 @@ private def install (backend : Backend) (ctx : Context) (state : backend.State) 
   let entries ← (scan.blocks.filter (!isLater ·.name)).mapM fun block => (do
     return {
       name := block.name, source := block.origin.file, hash := ← Manifest.recordedHash scan late block
+      exportHash := exports.getD block.name ""
       support := ((supports.find? (·.1 == block.name)).map (·.2)).getD ""
       files := sorted (blockFiles.getD block.name #[])} : IO Manifest.BlockEntry)
   let kept := (previous.map (·.blocks)).getD #[] |>.filter fun entry =>
@@ -155,7 +185,12 @@ def translate (backend : Backend) (ctx : Context) (state : backend.State) (scan 
     let block ← early.find? (·.name == g.block)
     let files := ((synced.blockFiles.find? (·.1 == g.block)).map (·.2)).getD #[]
     return (g.block, ({module := block.module, files, summary := g.summary} : TranslateBlock))
-  ofIO (backend.translate ctx state {workspace := ctx.workspace, scan, blocks})
+  let translation ← ofIO (backend.translate ctx state {workspace := ctx.workspace, scan, blocks})
+  let mut ids : Std.HashSet String := {}
+  for f in translation.functions do
+    if ids.contains f.id then throw (.environment s!"duplicate translate id {f.id}")
+    ids := ids.insert f.id
+  return translation
 
 private def modelFiles (scan : Scan) (translation : Translation) : Array WorkspaceFile :=
   translation.modules.filterMap fun m => do

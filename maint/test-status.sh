@@ -73,61 +73,61 @@ status_swift() {
     sample Swift/samples/embed-range
     fresh "$compiler" --lang swift status
     sample Swift/samples/verified-clamp
-    proved swift '{"id":"Pricing.clamp","label":"refines","status":"proved"}'
+    proved swift '{"id":"Pricing.clamp","label":"refines","replaces":"clamp","status":"proved"}'
 }
 status_ruby() {
     begin ruby
     sample Ruby/samples/embed-range
     fresh "$compiler" --lang ruby status
     sample Ruby/samples/verified-clamp
-    proved ruby '{"id":"Pricing.clamp","label":"refines","status":"proved"}'
+    proved ruby '{"id":"Pricing.clamp","label":"refines","replaces":"facts.clamp","status":"proved"}'
 }
 status_java() {
     begin java
     sample Java/samples/embed-range
     fresh "$compiler" --lang java status
     sample Java/samples/verified-clamp
-    proved java '{"id":"app.Calc#clamp","label":"refines","status":"proved"}'
+    proved java '{"id":"app.Calc#clamp","label":"refines","replaces":"facts.clamp","status":"proved"}'
 }
 status_csharp() {
     begin csharp
     sample CSharp/samples/embed-range
     fresh "$compiler" --lang csharp status
     sample CSharp/samples/verified-clamp
-    proved csharp '{"id":"Shop.Pricing.Clamp","label":"refines","status":"proved"},{"id":"Shop.Pricing.SumTo","label":"refines","status":"proved"}'
+    proved csharp '{"id":"Shop.Pricing.Clamp","label":"refines","replaces":"clamp","status":"proved"},{"id":"Shop.Pricing.SumTo","label":"refines","replaces":"sumTo","status":"proved"}'
 }
 status_elixir() {
     begin elixir
     sample Elixir/samples/embed-range
     fresh "$compiler" --lang elixir status
     sample Elixir/samples/verified-clamp
-    proved elixir '{"id":"Pricing.clamp","label":"refines","status":"proved"},{"id":"Pricing.sum_to","label":"refines","status":"proved"}'
+    proved elixir '{"id":"Pricing.clamp","label":"refines","replaces":"facts.clamp","status":"proved"},{"id":"Pricing.sum_to","label":"refines","status":"proved"}'
 }
 status_kotlin() {
     begin kotlin
     sample Kotlin/samples/embed-range
     fresh "$compiler" --lang kotlin status
     sample Kotlin/samples/verified-clamp
-    proved kotlin '{"id":"shop.clamp","label":"refines","status":"proved"},{"id":"shop.limit","label":"inside","status":"proved"},{"id":"shop.sumTo","label":"refines","status":"proved"}'
+    proved kotlin '{"id":"shop.clamp","label":"refines","replaces":"clamp","status":"proved"},{"id":"shop.limit","label":"inside","status":"proved"},{"id":"shop.sumTo","label":"refines","replaces":"sumTo","status":"proved"}'
 }
 status_dart() {
     begin dart
     sample Dart/samples/embed-range
     fresh "$compiler" --lang dart status
     sample Dart/samples/verified-clamp
-    proved dart '{"id":"lib/pricing.dart:clamp","label":"refines","status":"proved"},{"id":"lib/pricing.dart:limit","label":"inside","status":"proved"},{"id":"lib/pricing.dart:sumTo","label":"refines","status":"proved"}'
+    proved dart '{"id":"lib/pricing.dart:clamp","label":"refines","replaces":"clamp","status":"proved"},{"id":"lib/pricing.dart:limit","label":"inside","status":"proved"},{"id":"lib/pricing.dart:sumTo","label":"refines","replaces":"sumTo","status":"proved"}'
 }
 status_zig() {
     begin zig
     sample Zig/samples/embed-range
     fresh "$compiler" --lang zig status --require proved
     sample Zig/samples/verified-clamp
-    proved zig '{"id":"src/main.zig#clamp","label":"refines","status":"proved"}'
+    proved zig '{"id":"src/main.zig#clamp","label":"refines","replaces":"clamp","status":"proved"}'
 }
 status_cpp() {
     begin cpp
     sample Cpp/samples/verified-clamp
-    proved cpp '{"id":"pricing::clamp","label":"refines","status":"proved"}'
+    proved cpp '{"id":"pricing::clamp","label":"refines","replaces":"clamp","status":"proved"}'
 }
 
 languages=(python typescript php swift ruby java csharp elixir kotlin dart zig cpp)

@@ -14,11 +14,14 @@ structure BlockEntry where
   hash : String
   support : String := ""
   files : Array String
+  exportHash : String := ""
   deriving Inhabited, BEq
 
 def BlockEntry.doc (b : BlockEntry) : Doc :=
   .obj <| [("name", .json (toJson b.name)), ("source", .json (toJson b.source)), ("hash", .json (toJson b.hash))] ++
-    (if b.support.isEmpty then [] else [("support", .json (toJson b.support))]) ++ [("files", .json (toJson b.files))]
+    (if b.support.isEmpty then [] else [("support", .json (toJson b.support))]) ++
+    (if b.exportHash.isEmpty then [] else [("exportHash", .json (toJson b.exportHash))]) ++
+    [("files", .json (toJson b.files))]
 
 instance : ToJson BlockEntry := ⟨fun b => b.doc.toJson⟩
 
@@ -26,6 +29,7 @@ instance : FromJson BlockEntry where
   fromJson? j := return {
     name := ← j.getObjValAs? String "name", source := ← j.getObjValAs? String "source"
     hash := ← j.getObjValAs? String "hash", support := ((j.getObjValAs? String "support").toOption).getD ""
+    exportHash := (j.getObjValAs? String "exportHash").toOption.getD ""
     files := ← j.getObjValAs? (Array String) "files"}
 
 structure Section where
@@ -81,8 +85,11 @@ instance : ToJson BlockRow where
     (row.file?.map fun file => ("file", toJson file)).toList ++
     if row.changed then [("changed", toJson true)] else []
 
+def exportPath (dir : String) (block : Block) : String :=
+  "/".intercalate (((dir ++ "/" ++ block.path).splitOn "/").filter (fun part => part != "."))
+
 def blockStatus (root : FilePath) (lang : String) (compiler : String) (supports : Array (String × String))
-    (manifest : Manifest) (scan : Scan) : IO (Except Failure (Array BlockRow)) := do
+    (manifest : Manifest) (scan : Scan) (exportDir? : Option String := none) : IO (Except Failure (Array BlockRow)) := do
   let s ← match manifest.section? lang with
     | .ok s => pure s
     | .error failure => return .error failure
@@ -103,6 +110,10 @@ def blockStatus (root : FilePath) (lang : String) (compiler : String) (supports 
       else
         let missing ← entry.files.filterM fun (file : String) => return !(← (root / file).pathExists)
         if let some file := missing[0]? then rows := rows.push {name := block.name, status := "missing", file? := some file}
+        else if let some dir := exportDir? then
+          let path := exportPath dir block
+          if !entry.files.contains path || entry.exportHash != Sha256.hex (← IO.FS.readBinFile (root / path)) then
+            rows := rows.push {name := block.name, status := "stale", file? := some path}
     | none => rows := rows.push {name := block.name, status := "stale", changed := true}
   if let some s := s then
     for file in s.files do

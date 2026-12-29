@@ -27,6 +27,16 @@ def row (code : UInt32) (printed errors : String) : Json :=
     let message := ((last.dropPrefix? "leanfran: ").map (·.toString)).getD last
     Json.mkObj [("error", Json.mkObj [("code", toJson code.toNat), ("message", toJson message)])]
 
+private def valid (command : String) (value : Json) : Bool :=
+  if command == "sync" then
+    (value.getObjValAs? Nat "blocks").isOk && (value.getObjValAs? Bool "changed").isOk &&
+      (value.getObjValAs? (Array String) "removed").isOk
+  else
+    ["blocks", "theorems", "functions"].all fun key =>
+      ((value.getObjValAs? (Array Json) key).toOption).any fun rows =>
+        rows.all fun r => (r.getObjValAs? String "status").isOk &&
+          (r.getObjValAs? String (if key == "blocks" then "name" else if key == "functions" then "id" else "block")).isOk
+
 def execute (languages : Array Config.Language) (run : String → List String → IO UInt32) (command : String)
     (parsed : Cli.Parsed) : IO UInt32 := do
   let fail := fun (failure : Failure) => do
@@ -51,8 +61,14 @@ def execute (languages : Array Config.Language) (run : String → List String �
   for embed in config.embed do
     let status ← if json then
         let (status, printed, errors) ← captured (run embed.lang (command :: args.toList))
-        rows := rows.push (embed.lang, row status printed errors)
-        pure status
+        if (status <= 1 || !printed.trimAscii.isEmpty) && !(Json.parse printed).toOption.any (valid command) then
+          let message := s!"invalid {command} response for {embed.lang}"
+          IO.eprintln message
+          rows := rows.push (embed.lang, row 255 "" message)
+          pure 255
+        else
+          rows := rows.push (embed.lang, row status printed errors)
+          pure status
       else run embed.lang (command :: args.toList)
     code := max code status
   if json then IO.println (Json.mkObj rows.toList).compress

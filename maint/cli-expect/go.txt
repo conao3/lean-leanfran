@@ -63,7 +63,7 @@ leanfran	status --dir missing	stderr	254	leanfran: not a directory: missing
 leanfran	status --require all	stderr	252	leanfran: expected '--require proved', got '--require all'
 leanfran	status --output xml	stderr	252	leanfran: expected '--output json|text', got '--output xml'
 leanfran	status --output	stderr	252	leanfran: missing value for '--output'
-leanfran	check --output json	stderr	252	leanfran: unknown option '--output' for check
+leanfran	check --output json	stderr	254	leanfran: no leanfran.toml or go.mod in {any} or a directory above it
 host		stderr	252	usage: leanfran-go <command>
 host	--help	stdout	0	usage: leanfran-go <command>
 host	-h	stdout	0	usage: leanfran-go <command>

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Check a Lean block with unproved theorems in a new project: test-theorems.sh <leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir|kotlin|dart|zig|cpp>
+# Check implementation replacements or the theorems of a project for the specified language.
 set -euo pipefail
 
-usage='usage: maint/test-theorems.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir|kotlin|dart|zig|cpp>'
+usage='usage: maint/test-theorems.sh <path to leanfran> <rust|python|typescript|clojure|php|go|c|java|ruby|swift|csharp|elixir|kotlin|dart|zig|cpp]'
 leanfran=$(realpath "${1:?$usage}")
-lang=${2:?$usage}
+lang=${2:-python}
 root=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 trap 'chmod -R u+w "$work"; rm -rf "$work"' EXIT
@@ -27,6 +27,30 @@ expect() {
 rows() {
     [[ $(cat out) == "$1" ]] || fail "$2 printed other rows than: $1"
 }
+
+if [[ $# == 1 ]]; then
+    cat >Replacements.lean <<'EOF'
+def other (n : Nat) := n + 1
+@[implemented_by other] def spec (n : Nat) := n
+theorem exactSpec : spec 1 = 1 := rfl
+def shadow (n : Nat) := n
+def shadow._unsafe_rec (n : Nat) := n + 2
+@[extern "outside"] def foreignFn (n : Nat) := n
+@[extern "python:app#fn"] def hostFn (n : Nat) := n
+@[extern "py:app#fn"] def pythonFn (n : Nat) := n
+def count : Nat → Nat
+  | 0 => 0
+  | n + 1 => count n + 1
+EOF
+    lean -o Replacements.olean Replacements.lean
+    expect 1 theorems check --modules Replacements --search-path . --output json
+    for name in spec shadow foreignFn; do
+        grep -Fq "\"name\":\"$name\",\"status\":\"replaced\"" out || fail "$name was not reported"
+    done
+    [[ $(grep -o '"status"' out | wc -l) == 3 ]] || fail 'unexpected judgements'
+    echo 'test-theorems.sh: implementation replacements passed'
+    exit 0
+fi
 
 . "$root/maint/block-project.sh"
 

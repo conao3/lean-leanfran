@@ -36,7 +36,7 @@ leanfran	check --require all	stderr	252	leanfran: expected '--require proved', g
 leanfran	status --verbose	stderr	252	leanfran: unknown option '--verbose' for status
 leanfran	status --output xml	stderr	252	leanfran: expected '--output json|text', got '--output xml'
 leanfran	status --output	stderr	252	leanfran: missing value for '--output'
-leanfran	check --output json	stderr	252	leanfran: unknown option '--output' for check
+leanfran	check --output json	stderr	254	leanfran: no leanfran.toml or package.json in {any} or a directory above it
 leanfran	module generate --help	stdout	0	usage: leanfran --lang typescript module generate [options]
 leanfran	module generate -h	stdout	0	usage: leanfran --lang typescript module generate [options]
 leanfran	module generate	stderr	252	leanfran: --module-name is required

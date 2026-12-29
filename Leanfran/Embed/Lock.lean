@@ -52,13 +52,16 @@ structure Row where
   id : String
   label? : Option String := none
   status : Status
+  replaces? : Option String := none
 
 def Row.text (row : Row) : String :=
-  row.id ++ (row.label?.map (s!" [{·}]")).getD "" ++ s!": {row.status}"
+  row.id ++ (row.label?.map (fun label => s!" [{label}]")).getD "" ++ s!": {row.status}" ++
+    (row.replaces?.map (fun spec => s!" (replaces {spec})")).getD ""
 
 instance : ToJson Row where
   toJson row := Json.mkObj <| [("id", toJson row.id), ("status", toJson row.status)] ++
-    (row.label?.map fun label => ("label", toJson label)).toList
+    (row.label?.map fun label => ("label", toJson label)).toList ++
+    (row.replaces?.map fun spec => ("replaces", toJson spec)).toList
 
 structure FunctionStatus where
   rows : Array Row := #[]

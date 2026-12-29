@@ -5,7 +5,7 @@ open Lean Leanfran.Embed
 namespace LeanfranTest.Lock
 
 #guard Status.all.all fun status => (fromJson? (toJson status)).toOption == some status
-#guard Status.all.map toString == #["proved", "sorry", "axioms", "missing", "mismatch", "failed", "unextracted", "stale", "removed"]
+#guard Status.all.map toString == #["proved", "replaced", "sorry", "axioms", "missing", "mismatch", "failed", "unextracted", "stale", "removed"]
 #guard (fromJson? (α := Status) (toJson "unchecked")).toOption.isNone
 #guard Status.all.filter Status.unmet == #[.failed, .unextracted]
 
