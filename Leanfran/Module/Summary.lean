@@ -62,6 +62,20 @@ instance : FromJson Summary where
 def readSummaries (text : String) : Except String (Array Summary) :=
   Json.parse text >>= fromJson?
 
+/-- A failed job still occupies its position in the batch. -/
+def checkSummaries (expected : Array Name) (status : UInt32) (text : String) : Except String (Array Summary) := do
+  let summaries ← readSummaries text
+  unless summaries.size == expected.size do
+    throw s!"expected {expected.size} summaries, got {summaries.size}"
+  for name in expected, summary in summaries do
+    unless summary.module == name.toString do
+      throw s!"expected a summary for {name}, got {summary.module}"
+    if let some failure := summary.error then
+      unless 0 < failure.code && failure.code ≤ 255 do throw s!"invalid error code for {name}"
+  unless exitCode summaries == status do
+    throw s!"summary status {exitCode summaries} differs from process status {status}"
+  return summaries
+
 def Summary.text (summary : Summary) (output? : Option String) : String :=
   let output := (output?.map (s!" -> {·}")).getD ""
   s!"{summary.module}: {summary.functions.size} functions, {summary.externs.size} externs, " ++

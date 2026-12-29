@@ -115,6 +115,13 @@ private def emitJob (env : Environment) (emit : Job α → CoreM Summary) (job :
   catch error => return .failure job.module Cli.Exit.environment (toString error)
 
 def runJobs (l : Language α) (parsed : Parsed) (jobs : Array (Job α)) : IO UInt32 := do
+  let cwd ← IO.currentDir
+  let mut files : Std.HashSet (List String) := {}
+  for job in jobs do
+    if let some (.file path) := job.output? then
+      let key := pathKey (cwd / path)
+      if files.contains key then return ← Cli.Exit.fail Cli.Exit.usage s!"duplicate output file: {path}"
+      files := files.insert key
   let imports ← match (parsed.many "--import").mapM (optionName "--import") with
     | .ok imports => pure imports
     | .error message => return ← Cli.Exit.usageError s!"{l.place} module generate" message

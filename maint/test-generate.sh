@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Generate the code of the Lake package tests/generate with `leanfran generate` and `leanfran module generate`, build it
-# and run it in one language: test-generate.sh <path to leanfran> <language>
+# and run it in one language: test-generate.sh <path to leanfran> [language]
 # LEANFRAN_GENERATE_SEED names a directory whose .lake/build is a build of tests/generate, such as tests/generate itself
 # after `lake build`. The script starts from a copy, and Lake builds again what differs from the sources. Without the
 # variable, or with a build of another package or Lean version, Lake builds everything.
 set -euo pipefail
 
 leanfran=$(realpath "${1:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir|kotlin|dart|zig|cpp|elisp|sql|verilog|dynamodb>}")
-lang=${2:?usage: maint/test-generate.sh <path to leanfran> <rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir|kotlin|dart|zig|cpp|elisp|sql|verilog|dynamodb>}
+lang=${2:-shared}
 root=$(cd "$(dirname "$0")/.." && pwd)
 export LEANFRAN_CLI="$leanfran"
 fixtures="$root/tests/generate"
@@ -27,12 +27,92 @@ expect_status() {
 }
 
 case "$lang" in
-    rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir|kotlin|dart|zig|cpp|elisp|sql|verilog|dynamodb) ;;
+    shared|rust|python|go|typescript|php|clojure|c|java|ruby|swift|csharp|elixir|kotlin|dart|zig|cpp|elisp|sql|verilog|dynamodb) ;;
     *) fail "unknown language: $lang" ;;
 esac
 
 work=$(mktemp -d)
 trap 'chmod -R u+w "$work"; rm -rf "$work"' EXIT
+if [[ $lang == shared ]]; then
+    cd "$work"
+    cp "$fixtures"/{lean-toolchain,lakefile.toml,lake-manifest.json,Same.lean,Shapes.lean,Broken.lean} .
+    cat > leanfran.toml <<'EOF'
+[[generate]]
+lang = "python"
+lake-dir = "."
+output-dir = "out"
+path = "example"
+roots = ["Same.twice"]
+modules = ["Same"]
+
+[[generate]]
+lang = "rust"
+lake-dir = "."
+output-dir = "out"
+path = "crate"
+modules = [{ name = "Same", roots = ["Same"] }]
+EOF
+    expect_status 252 "$leanfran" generate --jobs 0
+    expect_status 1 "$leanfran" generate --check
+    [[ ! -e out && ! -e .lake ]] || fail "check modified the project"
+    expect_status 252 "$leanfran" generate --only go
+    "$leanfran" generate --only python
+    [[ -s out/same.pyi && ! -e out/mod.rs ]] || fail "unexpected selection"
+    echo partial > out/py.typed
+    "$leanfran" generate --jobs 2 --output json > parallel
+    JOBS=1 "$leanfran" generate --only python rust --output json > serial
+    cmp parallel serial
+    grep -Eq '"lang":"python".*"table":1.*"lang":"rust".*"table":2' parallel
+    [[ $(cat out/py.typed) == partial ]] || fail "marker overwritten"
+    touch -t 200001010000 out/mod.rs
+    touch -r out/mod.rs stamp
+    "$leanfran" generate
+    [[ ! out/mod.rs -nt stamp ]] || fail "mtime changed"
+    "$leanfran" generate --check
+    cp out/same.rs out/orphan.rs
+    echo handwritten > out/keep
+    echo changed >> out/same.py
+    mv out/same.pyi saved
+    status=0
+    "$leanfran" generate --check 2>diff || status=$?
+    [[ $status == 1 && ! -e out/same.pyi ]] || fail "check wrote a file or returned $status"
+    grep -q 'changed: .*same.py' diff
+    grep -q 'missing: .*same.pyi' diff
+    grep -q 'orphan: .*orphan.rs' diff
+    echo handwritten > out/same.pyi
+    expect_status 254 "$leanfran" generate --prune
+    [[ -e out/orphan.rs && $(cat out/same.pyi) == handwritten ]] || fail "unsafe write"
+    mv saved out/same.pyi
+    "$leanfran" generate --prune
+    [[ ! -e out/orphan.rs && -e out/keep ]] || fail "unsafe pruning"
+    sed -n '1,7{s|output-dir = "out"|output-dir = "out/mod.rs/sub"|;p;}' leanfran.toml > nested
+    cat nested >> leanfran.toml
+    expect_status 254 "$leanfran" generate --only python
+    cat > leanfran.toml <<'EOF'
+[[generate]]
+lang = "python"
+lake-dir = "."
+output-dir = "strict"
+path = "example"
+skipped = "error"
+modules = ["Shapes"]
+EOF
+    expect_status 254 "$leanfran" generate
+    [[ ! -e strict ]] || fail "published a rejected table"
+    cat > leanfran.toml <<'EOF'
+[[generate]]
+lang = "rust"
+lake-dir = "."
+output-dir = "failed"
+path = "crate"
+modules = [{name = "Broken", roots = ["Broken.missing", "Broken.run"]}, "Same"]
+EOF
+    expect_status 254 "$leanfran" generate
+    [[ -s failed/same.rs && ! -e failed/mod.rs ]] || fail "unexpected failed batch outputs"
+    echo "test-generate.sh: shared generation passed"
+    exit 0
+fi
+
 # These targets need only a Lake package and byte comparisons with the direct CLI.
 test_standalone() {
     cd "$work"
@@ -428,7 +508,7 @@ if [[ $lang == rust ]]; then
     mkdir -p out/choice.rs
     printf 'original\n' >out/mod.rs
     printf '%b' "$table"'path = "p"\nmodules = ["Choice"]\n' >leanfran.toml
-    expect_status 255 "$leanfran" generate
+    expect_status 254 "$leanfran" generate
     [[ $(cat out/mod.rs) == original ]] || fail 'a failed batch rewrote mod.rs'
 fi
 sed 's|^lake-dir = .*|lake-dir = "missing"|' "$lang/leanfran.toml" > leanfran.toml
@@ -454,7 +534,7 @@ elif [[ $lang != clojure ]]; then
     grep -Fq '"name":"Shapes.Unsupported"' summary.json || fail 'unsupported declared type missing from skipped'
 fi
 
-lake build Slow Quick Far Broken Contract > /dev/null
+lake build -v Slow Quick Far Broken Contract > /dev/null
 lean_path=$(lake env printenv LEAN_PATH)
 IFS=: read -ra search_path <<< "$lean_path"
 

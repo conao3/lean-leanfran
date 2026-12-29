@@ -12,6 +12,10 @@ inductive Output where
 def Output.path : Output → FilePath
   | .file path | .dir path => path
 
+def pathKey (path : FilePath) : List String :=
+  (path.components.foldl (init := []) fun parts p =>
+    if p == "." || p.isEmpty then parts else if p == ".." then parts.drop 1 else p :: parts).reverse
+
 structure TypeModule where
   ns : Name
   target : String
