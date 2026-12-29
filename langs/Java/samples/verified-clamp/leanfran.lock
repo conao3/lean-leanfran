@@ -13,7 +13,7 @@
         {
           "name": "app.Facts",
           "source": "src/app/Facts.java",
-          "hash": "17e59da9ffd3cd7c1f609198550a38df029ec463dc7d490e5a46b62d9a88771b"
+          "hash": "a144c08407da36796d3257e97ac0efed94bc59b54da80d3ae1be6405fdee7a64"
         }
       ],
       "theorems": [],

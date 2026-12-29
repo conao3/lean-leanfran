@@ -13,12 +13,12 @@
         {
           "name": "verified_rust::spec::bits",
           "source": "src/spec.rs",
-          "hash": "94221b1bbf7f3682cf03753b056529497b6572bb27af6081dcec6eadd13e479d"
+          "hash": "4e80c470e113f0942f197581be10349e044e0cb2c1b72a1f0c9cdd07b8db088a"
         },
         {
           "name": "verified_rust::spec::sorting",
           "source": "src/spec.rs",
-          "hash": "f633fadf25e519323755be80983990c21134bb4fe9603d1e0555cdeecab24675"
+          "hash": "fa960e3684511e7ec1c66724c804995773d54a0f71b4253ca52a7701d365875e"
         }
       ],
       "theorems": [],

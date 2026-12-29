@@ -84,7 +84,7 @@ expect 1 "$d" "$LEANFRAN_CLI" status
 [[ $(cat "$work/out") == "clamp.clamp [refines]: proved
 $function_row: stale" ]] || fail "status of C and Rust"
 expect 1 "$d" "$LEANFRAN_CLI" status --output json
-[[ $(cat "$work/out") == '{"c":{"blocks":[],"functions":[{"id":"clamp.clamp","label":"refines","status":"proved"}],"theorems":[]},"rust":{"blocks":[],"functions":[{"id":"step_10_ensures::saturating_double","label":"ge","status":"stale"}],"theorems":[]}}' ]] ||
+[[ $(cat "$work/out") == '{"c":{"blocks":[],"functions":[{"id":"clamp.clamp","label":"refines","replaces":"clamp","status":"proved"}],"theorems":[]},"rust":{"blocks":[],"functions":[{"id":"step_10_ensures::saturating_double","label":"ge","status":"stale"}],"theorems":[]}}' ]] ||
   fail "status --output json of C and Rust"
 for pattern in /c/ '/rust/*' '!/rust/cache/' /lock; do
   grep -Fxq -- "$pattern" "$d/.leanfran/.gitignore" || fail ".leanfran/.gitignore: $(cat "$d/.leanfran/.gitignore")"

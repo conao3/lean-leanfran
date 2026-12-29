@@ -29,7 +29,7 @@ for module in "${modules[@]}"; do
 EOF
     if LC_ALL=C grep -nP '[^\x00-\x7f]' "$file"; then fail "$module: a character outside ASCII"; fi
     # Without the text of literals, the code has no comment, no dynamic type and no function literal but that of an IO scope.
-    sed -E "1,4d; s/'([^'\\\\]|\\\\.)*'/''/g; s/\\\$rt\\.ioScope\\(\\(\\) \\{$/ioScope {/; s/operator ==\\(/equals(/" "$file" >"$work/code"
+    sed -E "1,4d; /^  \/\/\//d; s/'([^'\\\\]|\\\\.)*'/''/g; s/\\\$rt\\.ioScope\\(\\(\\) \\{$/ioScope {/; s/operator ==\\(/equals(/" "$file" >"$work/code"
     if grep -nE '\bdynamic\b|TODO|//|=>|\)\s*\{.*\}|[(,=] *\([^()]*\) *\{' "$work/code"; then fail "$module: unexpected code"; fi
     if grep -E '^import' "$work/code" | grep -vE "^import '' as \\\$[a-z0-9]+;$"; then fail "$module: an import without a prefix"; fi
 done

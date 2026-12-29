@@ -13,7 +13,7 @@
         {
           "name": "step_11_prop_specs::spec::double",
           "source": "src/lib.rs",
-          "hash": "0328aec10e34300dbd2a408a1e09d8ef638f6b8c75277a553a5fcce26b4247f0"
+          "hash": "6ff75bc340902180db841a841fc7c9b57fd87c2c7fc0b2eb518349e761c15786"
         }
       ],
       "theorems": [],

@@ -13,9 +13,9 @@ PRINTS_verified-clamp := 'percent: 100 0' 'triangles: 25' 'verified clamp passed
 # The output of `status --output json`. Every function is proved.
 STATUS_embed-range := '{"blocks":[],"functions":[],"theorems":[]}'
 STATUS_verified-clamp := '{"blocks":[],"functions":[$\
-  {"id":"lib/pricing.dart:clamp","label":"refines","status":"proved"},$\
+  {"id":"lib/pricing.dart:clamp","label":"refines","replaces":"clamp","status":"proved"},$\
   {"id":"lib/pricing.dart:limit","label":"inside","status":"proved"},$\
-  {"id":"lib/pricing.dart:sumTo","label":"refines","status":"proved"}],"theorems":[]}'
+  {"id":"lib/pricing.dart:sumTo","label":"refines","replaces":"sumTo","status":"proved"}],"theorems":[]}'
 
 .PHONY: test verify $(VERIFIED:%=copy-%) $(VERIFIED:%=test-%) $(VERIFIED:%=verify-%)
 

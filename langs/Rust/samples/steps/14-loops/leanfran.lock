@@ -13,7 +13,7 @@
         {
           "name": "step_14_loops::spec::sums",
           "source": "src/lib.rs",
-          "hash": "97ff4ef25b00e9cecffc51e47dd99eede9d3a7a66d1d258f7a87a3fc86defa78"
+          "hash": "54a95e58d97592305737d74425bf6dd79c9d559b09796ef6175c59f4da205d4b"
         }
       ],
       "theorems": [],

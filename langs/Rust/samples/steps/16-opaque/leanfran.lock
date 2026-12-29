@@ -13,12 +13,12 @@
         {
           "name": "step_16_opaque::percent [opaque]",
           "source": "src/lib.rs",
-          "hash": "4f0f90163fdf1239c1e42449018b2c7e2ab3b77265c6803610617b8dfbd3983c"
+          "hash": "0dca55916df83e56d422325ea6bd7b503f9035eb81f023ac0a420aebab2915b5"
         },
         {
           "name": "step_16_opaque::spec::bar",
           "source": "src/lib.rs",
-          "hash": "dda88c516447381342a8484b9129ef3170a83492391f50d59f874b5f489a5f2c"
+          "hash": "b5f8c1e18890fbb70401d748e3066f472e3c94a259597d304d4f5f07d92a4868"
         }
       ],
       "theorems": [],

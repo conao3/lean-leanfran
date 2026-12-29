@@ -438,11 +438,15 @@ def TheoremJudgement.text (j : TheoremJudgement) : String :=
     | _ => ""
   s!"{moduleFile j.module}:{j.position.line}:{j.position.column}: error: {j.name}: {j.status}{reason}"
 
+private def hasDeclRange (env : Environment) (name : Name) : Bool :=
+  (declRangeExt.find? (level := .exported) env name).isSome ||
+    (declRangeExt.find? (level := .server) env name).isSome
+
 private def replaced (env : Environment) (lang : String) (name : Name) : Bool := Id.run do
+  unless hasDeclRange env name && !name.isInternalDetail do return false
   if (Compiler.getImplementedBy? env name).isSome then return true
   let twin := Compiler.mkUnsafeRecName name
-  if env.contains twin && ((declRangeExt.find? (level := .exported) env twin).isSome ||
-      (declRangeExt.find? (level := .server) env twin).isSome) then return true
+  if env.contains twin && hasDeclRange env twin then return true
   let some data := getExternAttrData? env name | return false
   let [.standard `all symbol] := data.entries | return true
   let schemes := match lang with

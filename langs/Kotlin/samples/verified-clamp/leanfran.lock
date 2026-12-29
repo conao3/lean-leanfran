@@ -13,7 +13,7 @@
         {
           "name": "shop.facts",
           "source": "src/main/kotlin/shop/Pricing.kt",
-          "hash": "941b6381478ee5f7ad92ac2f19cea3599f93df52561ebb1d7b69ca663cec7b3e"
+          "hash": "81841d58f2813374d0fd6081420a47c20d8fc93b2ea05d12d19125e10a701151"
         }
       ],
       "theorems": [],

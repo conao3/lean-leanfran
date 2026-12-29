@@ -504,7 +504,7 @@ if [[ $lang == python ]]; then
 fi
 if [[ $lang == rust ]]; then
     expect_error "$table"'path = "p"\nmodules = [{name = "Choice", as = "mod"}]\n' \
-        "leanfran.toml:1:1: error: output '$(pwd -P)/out/mod.rs' is already used by [[generate]] table 1"
+        "leanfran.toml:6:12: error: Rust module 'mod' conflicts with mod.rs"
     mkdir -p out/choice.rs
     printf 'original\n' >out/mod.rs
     printf '%b' "$table"'path = "p"\nmodules = ["Choice"]\n' >leanfran.toml
@@ -530,7 +530,7 @@ fi
 [[ $modules == "$expected" ]] || fail "expected summary order '$expected', found '$modules'"
 if [[ $lang == c ]]; then
     grep -Fq '"name":"Shapes.Unsupported.run"' summary.json || fail 'unsupported declaration missing from skipped'
-elif [[ $lang != clojure ]]; then
+else
     grep -Fq '"name":"Shapes.Unsupported"' summary.json || fail 'unsupported declared type missing from skipped'
 fi
 

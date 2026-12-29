@@ -49,18 +49,28 @@ def defaultRoots (env : Environment) (mod strip : Name) : Array Name := Id.run d
     out := out.push n
   return out
 
-/-- The definitions of `roots` that have a marshallable public signature, and the others. -/
-def exportable (roots : Array Name) (strip : Name) (tagKey : String := "tag") : MetaM (Array Name × Array Leanfran.Module.Skipped) := do
-  let mut ok := #[]
+/-- The declared types and definitions of `roots` that have a marshallable public signature, and the others. -/
+def exportable (mod : Name) (roots : Array Name) (strip : Name) (tagKey : String := "tag") :
+    MetaM (Array Name × Array Name × Array Leanfran.Module.Skipped) := do
+  let env ← getEnv
+  let mut types := #[]
   let mut skipped := #[]
+  if let some idx := env.getModuleIdx? mod then
+    for t in Module.declaredTypes env idx do
+      try
+        discard <| withoutModifyingEnv <| (descOf (.const t [])).run { strip, tagKey }
+        types := types.push t
+      catch e =>
+        skipped := skipped.push {name := t.toString, reason := ← e.toMessageData.toString}
+  let mut ok := #[]
   for r in roots do
-    let some d := IR.findEnvDecl (← getEnv) r | continue
+    let some d := IR.findEnvDecl env r | continue
     try
       discard <| withoutModifyingEnv <| (publicSig r d.params).run { strip, tagKey }
       ok := ok.push r
     catch e =>
       skipped := skipped.push {name := r.toString, reason := ← e.toMessageData.toString}
-  return (ok, skipped)
+  return (types, ok, skipped)
 
 /-- Dot-separated segments that start with a letter and continue with letters, digits, `-` and `_`. -/
 private def validNamespace (s : String) : Bool :=
@@ -71,12 +81,13 @@ private def validNamespace (s : String) : Bool :=
 def emit (o : Options) (job : Job Data) : CoreM Summary := do
   let strip := job.namespace?.getD job.module
   let generated : MetaM (Output × Array Leanfran.Module.Skipped) := do
-    let (roots, skipped) ← if job.roots.isEmpty then exportable (defaultRoots (← getEnv) job.module strip) strip job.data.tagKey
-      else pure (job.roots, #[])
+    let (declared, roots, skipped) ← if job.roots.isEmpty then
+        exportable job.module (defaultRoots (← getEnv) job.module strip) strip job.data.tagKey
+      else pure (#[], job.roots, #[])
     let bindings := (Module.sortTypeModules job.typeModules).map fun t => (t.ns, t.target)
     for (_, ns) in bindings do
       unless validNamespace ns do throwError "invalid Clojure namespace: {ns}"
-    return (← generate roots strip job.data.tagKey job.data.portable bindings, skipped)
+    return (← generate roots strip job.data.tagKey job.data.portable bindings declared, skipped)
   let result ← try Except.ok <$> generated.run' catch e => Except.error <$> e.toMessageData.toString
   match result with
   | .error e => return .failure job.module Leanfran.Cli.Exit.content e

@@ -13,7 +13,7 @@
         {
           "name": "facts",
           "source": "lib/pricing.dart",
-          "hash": "9c48892ef6a673e308d3971ca9fe585b19bc63e6b69b1fec4e20932110542d8f"
+          "hash": "f33df7e3b011ed0bd3b253a82b150d48d50bc23a50ba822f3d163ee82dc0e3d3"
         }
       ],
       "theorems": [],

@@ -832,7 +832,7 @@ def replacements (env : Environment) : Std.HashMap Name Name := Id.run do
   return found
 
 def generate (roots : Array Name) (strip : Name) (tagKey : String := "tag") (portable : Bool := false)
-    (bindings : Array (Name × String) := #[]) : MetaM Output := do
+    (bindings : Array (Name × String) := #[]) (declared : Array Name := #[]) : MetaM Output := do
   let env ← getEnv
   let subst := replacements env
   -- The Lean functions of the externs, which the compiler has put into the code that it compiled after a `@[csimp]` lemma.
@@ -891,6 +891,8 @@ def generate (roots : Array Name) (strip : Name) (tagKey : String := "tag") (por
               rtCall "direct-constructor" [d.toSx]])
         if portable then
           acc := acc.push (rtCall "describe!" [.atom (publicName strip r), .atom descriptor])
+      for t in declared do
+        discard <| descOf (.const t [])
       let st ← get
       return (bridges, acc, st.types.filter (fun (k, _) => !st.externalTypes.contains k), st.deciders, st.imports) : MarshalM _).run' { strip, tagKey, bindings }
   let env ← getEnv

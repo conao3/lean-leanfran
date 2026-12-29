@@ -55,8 +55,7 @@ structure Row where
   replaces? : Option String := none
 
 def Row.text (row : Row) : String :=
-  row.id ++ (row.label?.map (fun label => s!" [{label}]")).getD "" ++ s!": {row.status}" ++
-    (row.replaces?.map (fun spec => s!" (replaces {spec})")).getD ""
+  row.id ++ (row.label?.map (fun label => s!" [{label}]")).getD "" ++ s!": {row.status}"
 
 instance : ToJson Row where
   toJson row := Json.mkObj <| [("id", toJson row.id), ("status", toJson row.status)] ++

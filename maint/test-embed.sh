@@ -1376,7 +1376,7 @@ grep -Fxq 'def FakeCsimp.num.sumTo := @_root_.num.sumTo' "$lemmas" || fail 'the 
 if grep -q twice "$lemmas"; then fail 'a function whose model runs a replaced spec replaces its spec'; fi
 [[ $(grep -c '"module": "FakeShared.Embed' leanfran.lock) == 3 ]] || fail 'the lock has other replacements than those of sum, sum2 and len'
 expect 0 --lang fake-byte status --require proved
-line out 'fake.sum [refines]: proved (replaces num.sumTo)'
+line out 'fake.sum [refines]: proved'
 line out 'fake.sum2 [refines]: proved'
 expect 0 --lang fake-byte status --output json
 contains out '"id":"fake.sum","label":"refines","replaces":"num.sumTo"'
@@ -1440,12 +1440,12 @@ cp "$work/csimp.lock" leanfran.lock
 len_hash=n2 csimp_scan
 blocks_stale 'other: stale'
 line out 'fake.len [refines]: stale'
-line out 'fake.sum [refines]: proved (replaces num.sumTo)'
+line out 'fake.sum [refines]: proved'
 expect 0 --lang fake-byte sync
 calls other ''
 calls num "$called"
 expect 1 --lang fake-byte status
-[[ $(grep -v theorems "$work/out") == $'fake.len [refines]: stale\nfake.sum [refines]: proved (replaces num.sumTo)\nfake.sum2 [refines]: proved\nfake.via [refines]: proved' ]] ||
+[[ $(grep -v theorems "$work/out") == $'fake.len [refines]: stale\nfake.sum [refines]: proved\nfake.sum2 [refines]: proved\nfake.via [refines]: proved' ]] ||
     fail "status after sync: $(cat "$work/out")"
 expect 0 --lang fake-byte check
 generations 2
