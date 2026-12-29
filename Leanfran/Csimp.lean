@@ -59,6 +59,7 @@ partial def calls (b : FnBody) (acc : Array Name := #[]) : Array Name := Id.run 
 
 /-- The declarations of `decls` that reach a key of `subst`, the keys included. -/
 def reaches (decls : Array Decl) (subst : Std.HashMap Name Name) : Std.HashSet Name := Id.run do
+  if subst.isEmpty then return {}
   let mut callers : Std.HashMap Name (Array Name) := {}
   for d in decls do
     if let .fdecl (f := f) (body := b) .. := d then
@@ -80,11 +81,22 @@ def specName (c : Name) : Name := c.str "_leanfran_spec"
 
 /-- The copies, under `specName`, of the declarations `reached`: they call each other and no
     replacement. -/
-def specDecls (decls : Array Decl) (reached : Std.HashSet Name) : Array Decl :=
+def checkedSpecDecls (decls : Array Decl) (reached : Std.HashSet Name) : Except String (Array Decl) := do
+  if reached.isEmpty then return #[]
+  let names := Std.HashSet.ofArray (decls.map Decl.name)
+  for d in decls do
+    if let .fdecl f .. := d then
+      if reached.contains f && names.contains (specName f) then
+        throw s!"spec copy of {f} conflicts with existing declaration {specName f}"
   let rename := reached.fold (fun m n => m.insert n (specName n)) {}
-  decls.filterMap fun
+  return decls.filterMap fun
     | .fdecl f xs ty b info =>
       if reached.contains f then some (.fdecl (specName f) xs ty (substBody rename b) info) else none
     | .extern .. => none
+
+def specDecls (decls : Array Decl) (reached : Std.HashSet Name) : Array Decl :=
+  match checkedSpecDecls decls reached with
+  | .ok copies => copies
+  | .error message => panic! message
 
 end Leanfran.Csimp

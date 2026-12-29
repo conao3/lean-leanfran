@@ -59,3 +59,12 @@ def found (args : List String) : Option (String × List String) :=
 #guard (commandUsage "leanfran --lang go" sync).endsWith s!"\n{Exit.codes}\n"
 #guard (programUsage {name := "leanfran", synopsis := #["leanfran <command>"], commands}).startsWith
   "usage: leanfran <command>\n\ncommands:\n  status\n"
+
+#guard failure ["--dri"] == "unknown option '--dri' for sync; did you mean '--dir'?"
+#guard failure ["--outptu"] == "unknown option '--outptu' for sync; did you mean '--output'?"
+#guard failure ["--outpt"] == "unknown option '--outpt' for sync; did you mean '--output'?"
+#guard failure ["--root"] == "unknown option '--root' for sync"
+#guard Id.run do
+  let cmd := { sync with options := sync.options.push {name := "--dig", description := ""} }
+  let .error msg := parse cmd ["--dit"] | return false
+  return msg == "unknown option '--dit' for sync"

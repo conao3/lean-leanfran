@@ -66,8 +66,9 @@ def boundOf (cfg : Bounds) (v p : Expr) : MetaM (Option Bound) := do
     let e := match e.getAppFnArgs with | (``Int.ofNat, #[x]) => x | _ => e
     e == v || match e.getAppFnArgs with
       | (n, #[x]) =>
-        ([``UInt8.toNat, ``UInt16.toNat, ``UInt32.toNat, ``UInt64.toNat,
-          ``Int8.toInt, ``Int16.toInt, ``Int32.toInt, ``Int64.toInt].contains n) && x == v
+        ([``UInt8.toNat, ``UInt16.toNat, ``UInt32.toNat, ``UInt64.toNat, ``USize.toNat,
+          ``Int8.toInt, ``Int16.toInt, ``Int32.toInt, ``Int64.toInt, ``ISize.toInt].contains n) && x == v
+      | (``Fin.val, #[_, x]) => x == v
       | _ => false
   let (op, target, lit) := if isNumericView a || (lenKind a).isSome then (op, a, b) else (flip op, b, a)
   let some c ← literalInt? lit | return none
@@ -90,10 +91,36 @@ def Bound.schema (b : Bound) : String × Int := Id.run do
     | .gt => ("exclusiveMinimum", c)
     | _ => ("minimum", c)
 
+private def Bound.validSchema? (b : Bound) : Option (String × Int) := do
+  let (key, val) := b.schema
+  if b.lengthKind.isSome && val < 0 then none else some (key, val)
+
 def schemaBound (cfg : Bounds) (v p : Expr) : MetaM (Option (String × Int)) := do
   let some b ← boundOf cfg v p | return none
-  let (key, val) := b.schema
-  if b.lengthKind.isSome && val < 0 then return none
-  return some (key, val)
+  return b.validSchema?
+
+/-- Keep the strongest bound for each schema key in first occurrence order. -/
+def boundsOf (cfg : Bounds) (v p : Expr) : MetaM (Array Bound) := do
+  let mut pending := [p]
+  let mut out : Array Bound := #[]
+  while let q :: rest := pending do
+    pending := rest
+    if let (``And, #[a, b]) := q.consumeMData.getAppFnArgs then
+      pending := a :: b :: rest
+      continue
+    let some bound ← boundOf cfg v q | continue
+    let some (key, value) := bound.validSchema? | continue
+    if let some i := out.findIdx? (fun old => old.schema.1 == key) then
+      out := out.modify i fun previous =>
+        let old := previous.schema.2
+        match bound.op with
+        | .lt | .le => if value < old then bound else previous
+        | .gt | .ge => if value > old then bound else previous
+    else
+      out := out.push bound
+  return out
+
+def schemaBounds (cfg : Bounds) (v p : Expr) : MetaM (Array (String × Int)) := do
+  return (← boundsOf cfg v p).map Bound.schema
 
 end Leanfran.Marshal
