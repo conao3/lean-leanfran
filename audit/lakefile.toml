@@ -37,5 +37,32 @@ name = "LeanDartLib"
 name = "LeanTsLib"
 
 [[lean_lib]]
+name = "LeanPythonLib"
+
+[[lean_lib]]
+name = "LeanGoLib"
+
+[[lean_lib]]
+name = "LeanPhpLib"
+
+[[lean_lib]]
+name = "LeanCLib"
+
+[[lean_lib]]
+name = "LeanCppLib"
+
+[[lean_lib]]
+name = "LeanJavaLib"
+
+[[lean_lib]]
+name = "LeanKotlinLib"
+
+[[lean_lib]]
+name = "LeanRubyLib"
+
+[[lean_lib]]
+name = "LeanElixirLib"
+
+[[lean_lib]]
 name = "Audit"
 globs = ["Audit.+"]
