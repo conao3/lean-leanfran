@@ -3,6 +3,9 @@ from leanfran import lean
 m = lean(
     "m",
     r"""
+/-- Append a newline byte to a binary record. -/
+def terminate (record : ByteArray) : BaseIO ByteArray := pure (record.push 10)
+
 def countLines (path : String) : IO Nat := do
   let s ← IO.FS.readFile path
   return (s.splitOn "\n").length - 1

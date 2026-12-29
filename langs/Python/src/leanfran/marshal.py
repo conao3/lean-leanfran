@@ -15,7 +15,18 @@ import pydantic
 from pydantic import AfterValidator, BaseModel, ConfigDict, GetCoreSchemaHandler, GetJsonSchemaHandler
 from pydantic_core import PydanticCustomError, SchemaSerializer, SchemaValidator, ValidationError, core_schema
 
-from leanfran.runtime import _RC, PERSISTENT, Ctor, LArray, _f32, _list_to_py, _py_to_list, lean_dec, lean_inc
+from leanfran.runtime import (
+    _RC,
+    PERSISTENT,
+    Ctor,
+    LArray,
+    LByteArray,
+    _f32,
+    _list_to_py,
+    _py_to_list,
+    lean_dec,
+    lean_inc,
+)
 
 Field = pydantic.Field
 """Used by generated models for the field options (``alias``, ``exclude_if``)."""
@@ -177,6 +188,35 @@ class _String(Desc):
 
     def to_py(self, x):
         return x.decode("utf-8")
+
+
+class _Bytes(Desc):
+    def to_lean(self, v):
+        if not isinstance(v, bytes):
+            _fail("expected bytes", v)
+        return LByteArray(bytearray(v))
+
+    def to_py(self, x):
+        return bytes(x.data)
+
+
+_ByteList = list[Annotated[pydantic.StrictInt, Field(ge=0, le=255)]]
+
+
+def _byte_array_schema(source, handler):
+    items = handler.generate_schema(_ByteList)
+    inputs = core_schema.json_or_python_schema(
+        json_schema=items,
+        python_schema=core_schema.union_schema([handler(source), items]),
+    )
+    return core_schema.no_info_after_validator_function(bytes, inputs)
+
+
+ByteArray = Annotated[
+    bytes,
+    pydantic.GetPydanticSchema(_byte_array_schema),
+    pydantic.PlainSerializer(list, return_type=_ByteList, when_used="json"),
+]
 
 
 class _Float(Desc):
@@ -355,6 +395,7 @@ INT = _Int()
 BOOL = _Bool()
 CHAR = _Char()
 STRING = _String()
+BYTES = _Bytes()
 FLOAT = _Float()
 FLOAT32 = _Float32()
 UNIT = _Unit()

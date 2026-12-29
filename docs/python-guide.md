@@ -139,7 +139,21 @@ after pydantic has checked its length or bounds is rejected on the way to Lean w
 | structure                                      | a frozen, strict pydantic model                              |
 | inductive type, constructors without arguments | `enum.StrEnum`                                               |
 | other inductive type                           | a model per constructor, subclasses of the type's class      |
+| `ByteArray`                                    | `bytes`                                                      |
+| `BaseIO α`                                     | `α`                                                          |
 | `IO α`                                         | `α`; an `IO.Error` is raised as `LeanIOError` (an `OSError`) |
+
+Lean docstrings on functions and model types appear in Python as `__doc__`.
+A `BaseIO` function returns its value directly. For example, `terminate` in
+[step 07](../langs/Python/samples/steps/07-io/step07/code.py) takes and returns `bytes`.
+
+In generated models, `ByteArray` fields hold `bytes` and use arrays of integers
+from 0 through 255 in JSON. For example, `[0, 255]` becomes `b"\x00\xff"`.
+Each comparison in a conjunction such as `0 < data.size ∧ data.size ≤ 4`
+contributes a constraint when representable, here `MinLen(1)` and `MaxLen(4)`.
+The generator normalizes fixed-width literals and recognizes `toNat` and `toInt`
+views. The compiled Lean decision procedure checks the complete proposition,
+including impossible lengths such as `s.length < 0`.
 
 An `Option` payload must have a Python representation distinct from `None`.
 The generator lists functions using `Option (Option α)` or `Option Unit` in
@@ -364,6 +378,11 @@ writes)
 and 255 for an error in the environment (a missing tool, a version mismatch).
 
 ## Configuration
+
+For `[[generate]]`, each dot-separated component of `path` and `as` must be a
+Python identifier using ASCII letters, digits and underscores, starting with a
+letter or underscore. Reserved names (including `match`, `case` and `type`)
+and invalid names cause exit code 254 before generation.
 
 The project file `leanfran.toml` is optional. The
 [settings of `sync`, `check` and `status`](generate-guide.md#settings-of-sync-check-and-status) describe

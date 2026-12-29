@@ -24,6 +24,7 @@ structure GenOutput where
   shared : SharedTypes := {}
 
 structure PublicFn where
+  doc : String
   lean : Name
   path : Array String
   target : Name
@@ -77,20 +78,17 @@ def emitPublicFn (plan : Plan) (decls : Std.HashMap Name IR.Decl) (f : PublicFn)
   let ret (call : String) := if f.sig.est then s!"_m.io_result({call}, {rn}, {fnName ``IO.Error.toString})"
     else s!"_m.to_py({rn}, {call})"
   let pyName := "_pub_" ++ "_".intercalate f.path.toList
-  let doc := quoteString s!"Lean `{f.lean}`."
-  let fnSrc (name doc call : String) := s!"def {name}({joinArgs sigParams}) -> {quoteString f.sig.result.pyType}:\n    {doc}\n" ++
+  let fnSrc (name call : String) := s!"def {name}({joinArgs sigParams}) -> {quoteString f.sig.result.pyType}:\n{f.doc}" ++
     String.join (stmts.toList.map (· ++ "\n")) ++ s!"    return {ret call}\n\n\n"
-  let src := fnSrc pyName doc call
+  let src := fnSrc pyName call
   let replaced := plan.specs.contains f.spec
-  let specSrc := if replaced then
-    fnSrc s!"{pyName}__spec" (quoteString s!"Lean `{f.lean}`, without the Python functions that replace specifications.")
-      (callOf (plan.spec f.spec)) else ""
+  let specSrc := if replaced then fnSrc s!"{pyName}__spec" (callOf (plan.spec f.spec)) else ""
   let give := if names.isEmpty then "" else s!"    _m.give({joinArgs names})\n"
   let leanSrc := if f.sig.est then "" else
-    s!"def {pyName}__lean({joinArgs leanParams}) -> {quoteString s!"Lean[{f.sig.result.pyType}]"}:\n    {quoteString s!"Lean `{f.lean}`, on handles."}\n" ++
+    s!"def {pyName}__lean({joinArgs leanParams}) -> {quoteString s!"Lean[{f.sig.result.pyType}]"}:\n{f.doc}" ++
     String.join (leanStmts.toList.map (· ++ "\n")) ++ give ++ s!"    return _m.handle({rt}, {call})\n\n\n"
   let localSrc := if f.sig.est then "" else
-    s!"def {pyName}__local({joinArgs localParams}) -> {quoteString s!"Local[{f.sig.result.pyType}]"}:\n    {quoteString s!"Lean `{f.lean}`, on local handles."}\n" ++
+    s!"def {pyName}__local({joinArgs localParams}) -> {quoteString s!"Local[{f.sig.result.pyType}]"}:\n{f.doc}" ++
     String.join (localStmts.toList.map (· ++ "\n")) ++ give ++
     (if localDone.isEmpty then s!"    return _m.local_handle({rt}, {call})\n\n\n"
      else s!"    __r = {call}\n" ++ String.join (localDone.toList.map (· ++ "\n")) ++ s!"    return _m.local_handle({rt}, __r)\n\n\n")
@@ -143,7 +141,10 @@ def generate (roots : Array Name) (strip : Name) (internalOnly : Bool)
         pure (.ok r)
       catch e => pure (.error (← e.toMessageData.toString))
     match res with
-    | .ok (sig, st') => st := st'; publics := publics.push { lean := r, path := pyPath strip r, target, spec := specTarget env subst r, sig }
+    | .ok (sig, st') =>
+      st := st'
+      publics := publics.push {
+        doc := ← docLine env r, lean := r, path := pyPath strip r, target, spec := specTarget env subst r, sig }
     | .error e =>
       st := saved
       skipped := skipped.push { name := r, reason := e }

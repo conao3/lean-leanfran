@@ -42,7 +42,7 @@ def pyPath (strip n : Name) : Array String :=
 
 /-- How a value crosses between Python and Lean. -/
 inductive Desc where
-  | nat | int | bool | char | string | float | float32 | unit
+  | nat | int | bool | char | string | bytes | float | float32 | unit
   | uint (bits : Nat)
   | sint (bits : Nat)
   | list (d : Desc)
@@ -57,23 +57,26 @@ inductive Desc where
   | model (module qualname : String)
   deriving Inhabited, BEq
 
-partial def Desc.pyType : Desc → String
+partial def Desc.renderType (byteType : String) : Desc → String
   | .nat => "Nat"
   | .int => "int"
   | .bool => "bool"
   | .char => "Char"
   | .string => "str"
+  | .bytes => byteType
   | .float | .float32 => "float"
   | .unit => "None"
   | .uint b => s!"UInt{b}"
   | .sint b => s!"Int{b}"
-  | .list d | .array d => s!"list[{d.pyType}]"
-  | .option d => s!"{d.pyType} | None"
-  | .prod a b => s!"tuple[{a.pyType}, {b.pyType}]"
-  | .except e a => s!"Ok[{a.pyType}] | Err[{e.pyType}]"
+  | .list d | .array d => s!"list[{d.renderType byteType}]"
+  | .option d => s!"{d.renderType byteType} | None"
+  | .prod a b => s!"tuple[{a.renderType byteType}, {b.renderType byteType}]"
+  | .except e a => s!"Ok[{a.renderType byteType}] | Err[{e.renderType byteType}]"
   | .fin n => s!"Annotated[int, Ge(0), Lt({n})]"
   | .named py => py
   | .model _ qualname => qualname
+
+def Desc.pyType (d : Desc) : String := d.renderType "bytes"
 
 /-- Extern results must have the declared Python shapes, without public input coercions. -/
 partial def Desc.code (d : Desc) (strict : Bool) : String :=
@@ -84,6 +87,7 @@ partial def Desc.code (d : Desc) (strict : Bool) : String :=
   | .bool => "_m.BOOL"
   | .char => "_m.CHAR"
   | .string => "_m.STRING"
+  | .bytes => "_m.BYTES"
   | .float => "_m.FLOAT"
   | .float32 => "_m.FLOAT32"
   | .unit => "_m.UNIT"
@@ -121,6 +125,7 @@ structure Field where
   deriving Inhabited
 
 structure Variant where
+  doc : String
   /-- Constructor name (last component). -/
   name : String
   /-- Python class name. -/
@@ -148,7 +153,7 @@ inductive TypeKind where
 
 structure TypeDef where
   py : String
-  lean : String
+  doc : String
   kind : TypeKind
   /-- Defined by another Python module: `some adopt`, where `adopt` attaches the Lean layout to
       that module's class (a user's pydantic model). -/
@@ -191,24 +196,22 @@ structure MarshalCfg where
 
 abbrev MarshalM := StateRefT MarshalState (ReaderT MarshalCfg MetaM)
 
-def unsupportedTypes : List Name := [``ByteArray, ``FloatArray, ``Thunk, ``Task, ``IO.Ref]
+def unsupportedTypes : List Name := [``FloatArray, ``Thunk, ``Task, ``IO.Ref]
 
-/-- The annotated-types constraint a proposition `x < c`, `c ≤ x`, `x.length ≤ c`, … puts on the
-    field `x` (`v`), as Python source. -/
-def annotationOf (v p : Lean.Expr) : MetaM (Option String) := do
-  let some b ← boundOf {} v p | return none
-  let c := b.value
-  if b.lengthKind.isSome then
-    match b.op with
-    | .lt => return some s!"MaxLen({c - 1})"
-    | .le => return some s!"MaxLen({c})"
-    | .gt => return some s!"MinLen({c + 1})"
-    | _ => return some s!"MinLen({c})"
-  match b.op with
-  | .lt => return some s!"Lt({c})"
-  | .le => return some s!"Le({c})"
-  | .gt => return some s!"Gt({c})"
-  | _ => return some s!"Ge({c})"
+private partial def annotationsOf (v p : Lean.Expr) : MetaM (Array String) := do
+  let p := p.consumeMData.headBeta
+  if let (``And, #[a, b]) := p.getAppFnArgs then
+    return (← annotationsOf v a) ++ (← annotationsOf v b)
+  let some (key, n) ← schemaBound { fixedBounds with bytes := true } v p | return #[]
+  let name ← match key with
+    | "minimum" => pure "Ge"
+    | "maximum" => pure "Le"
+    | "exclusiveMinimum" => pure "Gt"
+    | "exclusiveMaximum" => pure "Lt"
+    | "minLength" | "minItems" => pure "MinLen"
+    | "maxLength" | "maxItems" => pure "MaxLen"
+    | _ => return #[]
+  return #[s!"{name}({n})"]
 
 private def importAlias (pymod : String) : MarshalM String := do
   if let some (alias, _) := (← get).extImports.find? (·.2 == pymod) then return alias
@@ -231,6 +234,10 @@ private partial def admitsNone (t : Lean.Expr) : MetaM Bool := do
   | some ``Option, _ | some ``Unit, _ | some ``PUnit, _ => return true
   | _, _ => return false
 
+def docLine (env : Environment) (name : Name) : CoreM String := do
+  let some doc ← Lean.findDocString? env name | return ""
+  return "    \"\"" ++ quoteString doc.trimAscii.toString ++ "\"\"\n"
+
 mutual
 
 partial def descOf (t : Lean.Expr) : MarshalM Desc := do
@@ -242,6 +249,7 @@ partial def descOf (t : Lean.Expr) : MarshalM Desc := do
       throwError "ambiguous `Option` type `{t}`: Python `None` can also represent the payload"
   if let some d ← builtin? constructors descOf (pure ∘ Desc.option) c args then return d
   match c, args with
+  | ``ByteArray, #[] => return .bytes
   | ``Decidable, #[_] => return .bool
   | _, _ =>
     if unsupportedTypes.contains c then throwError "unsupported type `{c}`"
@@ -283,7 +291,7 @@ partial def namedDesc (c : Name) (t : Lean.Expr) (args : Array Lean.Expr) : Mars
     modify fun s => { s with defined := s.defined.insert py t }
   if (← get).index.contains py || (← get).inProgress.contains py then return .named py
   modify fun s => { s with inProgress := s.inProgress.insert py }
-  let leanStr := toString (← ppExpr t)
+  let doc ← docLine env c
   let mut variants : Array Variant := #[]
   for ctor in ind.ctors do
     let (layout, ctorTy) ← constructor ctor args
@@ -305,9 +313,10 @@ partial def namedDesc (c : Name) (t : Lean.Expr) (args : Array Lean.Expr) : Mars
         if ← isProp ty then
           let ty := ty.headBeta
           for h : j in [0:valueFvars.size] do
-            if let some ann ← annotationOf valueFvars[j] ty then
+            let anns ← annotationsOf valueFvars[j] ty
+            unless anns.isEmpty do
               let k := valueIdx[j]!
-              fields := fields.modify k fun f => { f with annotations := f.annotations.push ann }
+              fields := fields.modify k fun f => { f with annotations := f.annotations ++ anns }
           let dn := deciderName `LeanPythonGen py (componentString ctor) fname
           unless (← getEnv).contains dn do compileDecider dn valueFvars ty "proof field"
           modify fun s => { s with deciders := s.deciders.push dn }
@@ -326,7 +335,7 @@ partial def namedDesc (c : Name) (t : Lean.Expr) (args : Array Lean.Expr) : Mars
         let alias := if named && fname != key then some key else none
         fields := fields.push { name := fname, loc, desc := d, alias, omitNone := optKey }
       let i := layout.ctorInfo
-      return { name := componentString ctor, py := py ++ "_" ++ sanitize (componentString ctor), cidx := i.cidx,
+      return { doc := ← docLine env ctor, name := componentString ctor, py := py ++ "_" ++ sanitize (componentString ctor), cidx := i.cidx,
                size := i.size, unit := i.size == 0 && i.usize == 0 && i.ssize == 0, fields,
                positional := !named, invariants := invs : Variant }
     variants := variants.push v
@@ -344,7 +353,7 @@ partial def namedDesc (c : Name) (t : Lean.Expr) (args : Array Lean.Expr) : Mars
       pure (TypeKind.enum (variants.map (·.name)))
     else pure (TypeKind.sum variants)
   modify fun s => { s with
-    types := s.types.push { py, lean := leanStr, kind, external := ext.map (·.2.2) }
+    types := s.types.push { py, doc, kind, external := ext.map (fun entry => entry.2.2) }
     index := s.index.insert py
     inProgress := s.inProgress.erase py }
   return .named py
@@ -361,7 +370,7 @@ structure PublicSig where
 
 def publicSig (name : Name) (ps : Array Param) : MarshalM PublicSig := do
   let (params, result, io) ← valueSignature name ps.size
-    { ident := sanitize, separator := "_" } descOf
+    { ident := sanitize, separator := "_" } descOf (allowBaseIO := true)
   return { params, result, est := io }
 
 /-! ## Python code -/
@@ -425,9 +434,10 @@ def invariantDescs (vs : Array Invariant) : String :=
 def variantInfo (v : Variant) : String :=
   s!"_m.CtorInfo({quoteString v.name}, {v.cidx}, {v.size}, {if v.unit then "True" else "False"}, [{fieldDescs v.fields}], [{invariantDescs v.invariants}], {if v.positional then "True" else "False"})"
 
-def Field.pyType (f : Field) : String :=
-  if f.annotations.isEmpty then f.desc.pyType
-  else s!"Annotated[{f.desc.pyType}, {", ".intercalate f.annotations.toList}]"
+def Field.pyType (f : Field) (byteType := "bytes") : String :=
+  let ty := f.desc.renderType byteType
+  if f.annotations.isEmpty then ty
+  else s!"Annotated[{ty}, {", ".intercalate f.annotations.toList}]"
 
 def fieldLines (v : Variant) : String :=
   String.join (v.fields.toList.map fun f =>
@@ -437,7 +447,7 @@ def fieldLines (v : Variant) : String :=
       (if f.omitNone then #["exclude_if=_m.is_none"] else #[])
     let dflt := if parts.isEmpty then "" else
       if parts == #["default=None"] then " = None" else s!" = _m.Field({", ".intercalate parts.toList})"
-    s!"    {f.name}: {quoteString f.pyType}{dflt}\n")
+    s!"    {f.name}: {quoteString (f.pyType "_m.ByteArray")}{dflt}\n")
 
 def emitTypeDef (td : TypeDef) : String :=
   match td.external with
@@ -452,21 +462,21 @@ def emitTypeDef (td : TypeDef) : String :=
   match td.kind with
   | .struct v | .trivial v =>
     let trivial := match td.kind with | .trivial _ => "True" | _ => "False"
-    let body := fieldLines v
-    s!"class {td.py}(_m.LeanModel):\n    {quoteString s!"Lean `{td.lean}`."}\n{body}\n\n{td.py}.__lean__ = _m.StructInfo({td.py}, {variantInfo v}, trivial={trivial})\n"
+    let body := td.doc ++ fieldLines v
+    s!"class {td.py}(_m.LeanModel):\n{if body.isEmpty then "    pass\n" else body}\n\n{td.py}.__lean__ = _m.StructInfo({td.py}, {variantInfo v}, trivial={trivial})\n"
   | .subtype f inv =>
-    s!"{td.py} = _m.subtype({f.desc.pyType}, {f.desc.pyDesc}, {invariantDescs #[inv]}, [{", ".intercalate f.annotations.toList}])\n"
+    s!"{td.py} = _m.subtype({f.desc.renderType "_m.ByteArray"}, {f.desc.pyDesc}, {invariantDescs #[inv]}, [{", ".intercalate f.annotations.toList}])\n"
   | .enum ctors =>
     let members := String.join (ctors.toList.map fun c => s!"    {sanitize c} = {quoteString c}\n")
     let plain := if td.py.startsWith "LeanPythonLiterals" then "True" else "False"
-    s!"class {td.py}(_m.LeanEnum):\n    {quoteString s!"Lean `{td.lean}`."}\n{members}\n\n{td.py}.__lean__ = _m.EnumInfo({td.py}, plain={plain})\n"
+    s!"class {td.py}(_m.LeanEnum):\n{td.doc}{members}\n\n{td.py}.__lean__ = _m.EnumInfo({td.py}, plain={plain})\n"
   | .modelUnion vs =>
     let alts := ", ".intercalate (vs.toList.map fun v => s!"({v.cidx}, {(v.fields[0]!).desc.pyDesc})")
     s!"{td.py} = _m.ModelUnion([{alts}])\n"
   | .sum vs =>
-    let base := s!"class {td.py}(_m.LeanInductive):\n    {quoteString s!"Lean `{td.lean}`."}\n\n"
+    let base := s!"class {td.py}(_m.LeanInductive):\n{if td.doc.isEmpty then "    pass\n" else td.doc}\n"
     let subs := String.join (vs.toList.map fun v =>
-      let body := fieldLines v
+      let body := v.doc ++ fieldLines v
       s!"class {v.py}(_m.LeanModel, {td.py}):\n{if body.isEmpty then "    pass\n" else body}\n\n")
     let infos := ", ".intercalate (vs.toList.map fun v => s!"({v.py}, {variantInfo v})")
     base ++ subs ++ s!"_m.register_inductive({td.py}, [{infos}])\n"
