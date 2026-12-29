@@ -37,6 +37,7 @@ structure Entry where
   bind : Array (Name × String)
   roots : Array Name := #[]
   fields : List (String × Json) := []
+  rejectSkipped : Bool := false
   tagKey? : Option String := none
 
 /-- A Lean module of a table, after the expansion of the globs. -/
@@ -81,7 +82,7 @@ structure Backend where
   lang : String
   pathPolicy : PathPolicy
   bindPolicy : BindPolicy
-  allowRoots : Bool := false
+  allowRoots : Bool := true
   fieldKeys : Array String := #[]
   /-- The keys of `fieldKeys` that an item of `modules` can have too. -/
   moduleKeys : Array String := #[]

@@ -1,3 +1,4 @@
+import Leanfran.Header
 import Leanfran.Config
 import Leanfran.Cli
 import Leanfran.Embed.Workspace
@@ -27,6 +28,7 @@ private def details (backends : Array Backend) : String :=
   bind = \{ \"<Namespace>\" = \"<path>\" }   (not for {alternatives (langs (·.bindPolicy.isRejected))})
   tag-key = \"<key>\"   ({alternatives (langs (·.allowTagKey))})
   target = \"clj\" | \"cljc\"   (clojure, default clj)
+  skipped = \"report\" | \"error\"   (default report)
   roots = [\"<Name>\"]   ({alternatives (langs fun b => b.allowRoots)}, also on individual modules)
   dialect = \"postgresql\" | \"sqlite\"   (required for sql)
   mode = \"function\" | \"expr\" | \"check\"   (sql, default function for postgresql and expr for sqlite)
@@ -88,8 +90,11 @@ private def table (backends : Array Backend) (root : FilePath) (index : Nat) (re
     | failAt (((t.find? `lang).map (·.ref)).getD ref)
         s!"'lang' must be one of {", ".intercalate (backends.map (·.lang)).toList}, got '{lang}'"
   let keys := backend.fieldKeys.map (·.replace "_" "-")
-  known t (["lang", "lake-dir", "output-dir", "path", "modules", "bind", "tag-key"] ++
+  known t (["lang", "lake-dir", "output-dir", "path", "modules", "bind", "tag-key", "skipped"] ++
     keys.toList ++ if backend.allowRoots then ["roots"] else [])
+  let skipped := (← string? t `skipped).getD "report"
+  unless skipped == "report" || skipped == "error" do
+    failAt ref "'skipped' must be 'report' or 'error'"
   let fields := jobFields keys t
   let lakeDir ← string ref t `«lake-dir»
   inProject (((t.find? `«lake-dir»).map fun v => v.ref).getD ref) lakeDir true
@@ -122,7 +127,7 @@ private def table (backends : Array Backend) (root : FilePath) (index : Nat) (re
   let tagKey? ← string? t `«tag-key»
   if tagKey?.isSome && !backend.allowTagKey then
     failAt (((t.find? `«tag-key»).map (·.ref)).getD ref) s!"'tag-key' is not supported for {lang}"
-  return { backend, entry := { entry with tagKey? } }
+  return { backend, entry := { entry with tagKey?, rejectSkipped := skipped == "error" } }
 
 private def readTables (backends : Array Backend) (root : FilePath) (config : Config.Config) :
     Except String (Array Table) :=
@@ -194,7 +199,7 @@ private def package (lake : String) (lakeDir : FilePath) (entries : Array Entry)
   let leanPath ← lakeOutput lake #["env", "printenv", "LEAN_PATH"] lakeDir
   let sysroot ← lakeOutput lake #["env", "printenv", "LEAN_SYSROOT"] lakeDir
   let lib := lakeDir / ".lake" / "build" / "lib" / "lean"
-  let built ← if ← lib.isDir then oleanModules lib else pure #[]
+  let built ← if specs.any (fun spec => spec.glob.isSome) && (← lib.isDir) then oleanModules lib else pure #[]
   return { searchPath := ((leanPath.splitOn ":").filter (!·.isEmpty)).toArray, sysroot, built }
 
 private def expand (backend : Backend) (e : Entry) (built : Array Name) : Read (Array Module) := do
@@ -221,15 +226,38 @@ private def expand (backend : Backend) (e : Entry) (built : Array Name) : Read (
       failAt ref s!"two modules are generated as '{m.output}'; name one of them with 'as'"
   return modules
 
-private structure Batch where
+structure Batch where
   pkg : Package
   backend : Backend
   tables : Array (Entry × Array Module)
 
+/-- Record both occupied paths and their parents so either insertion order detects overlap. -/
+private structure Destinations where
+  files : Std.HashMap (List String) Nat := {}
+  parents : Std.HashMap (List String) Nat := {}
+  deriving Inhabited
+
+private def Destinations.owner? (d : Destinations) (parts : List String) : Option Nat := Id.run do
+  let mut key := []
+  for part in parts do
+    key := part :: key
+    if let some owner := d.files[key]? then return some owner
+  return d.parents[key]?
+
+private def Destinations.add (d : Destinations) (parts : List String) (index : Nat) : Destinations := Id.run do
+  let mut key := []
+  let mut parents := d.parents
+  for part in parts do
+    key := part :: key
+    unless parents.contains key do parents := parents.insert key index
+  return { files := d.files.insert key index, parents }
+
 /-- Compare destinations across all packages and languages before running any emitter. -/
-private def validateOutputs (batches : Array Batch) : Read Unit := do
+def validateOutputs (batches : Array Batch) : Read Unit := do
   let mut constants : Std.HashSet (String × String) := {}
-  let mut owners : Std.HashMap (List String) Nat := {}
+  let mut exact : Destinations := {}
+  let mut folded : Destinations := {}
+  let mut insensitive : Destinations := {}
   for {backend, tables, ..} in batches do
     for (entry, modules) in tables do
       if let some constant := backend.constant? then
@@ -238,19 +266,191 @@ private def validateOutputs (batches : Array Batch) : Read Unit := do
           if constants.contains (backend.lang, name) then failAt entry.ref s!"duplicate {constant.kind}: {name}"
           constants := constants.insert (backend.lang, name)
       for path in backend.ownedPaths entry modules do
-        let key := path.components.foldl (init := []) fun parts p =>
-          if p == "." || p.isEmpty then parts else if p == ".." then parts.drop 1 else p :: parts
-        let key := if backend.caseInsensitiveOutput then key.map String.toLower else key
-        if let some owner := owners[key]? then
+        let parts := Leanfran.Module.destinationKey path
+        let lower := parts.map String.toLower
+        let owner? := if backend.caseInsensitiveOutput then folded.owner? lower
+          else exact.owner? parts <|> insensitive.owner? lower
+        if let some owner := owner? then
           failAt entry.ref s!"output '{path}' is already used by [[generate]] table {owner}"
-        owners := owners.insert key entry.index
+        exact := exact.add parts entry.index
+        folded := folded.add lower entry.index
+        if backend.caseInsensitiveOutput then insensitive := insensitive.add lower entry.index
 
 private def fail (code : UInt32) (message : String) : IO UInt32 :=
   Leanfran.Cli.Exit.fail code message
 
+private def owner? (bytes : ByteArray) : Option String := do
+  let text ← String.fromUTF8? bytes
+  if let some header := Header.find? text then return header.lang
+  guard (text.trimAsciiStart.startsWith "{")
+  let json ← (Json.parse text).toOption
+  guard ((json.getObjValAs? String "format").toOption == some "leanfran.dynamodb.v1")
+  return "dynamodb"
+
+/-- Walk regular files only. Never follow links into another output tree. -/
+private partial def filesUnder (root : FilePath) (parts : List String := []) : IO (Array String) := do
+  let dir := parts.foldl (fun dir part => dir / part) root
+  let mut files := #[]
+  for item in (← dir.readDir).qsort (fun a b => a.fileName < b.fileName) do
+    if [".git", ".lake", ".leanfran"].contains item.fileName then continue
+    let path := parts ++ [item.fileName]
+    match (← item.path.symlinkMetadata).type with
+    | .dir => files := files ++ (← filesUnder root path)
+    | .file => files := files.push ("/".intercalate path)
+    | _ => pure ()
+  return files
+
+private def stage (tmp : FilePath) (e : Entry) : Entry :=
+  { e with outDir := tmp / toString e.index }
+
+private structure Report where
+  entry : Entry
+  backend : Backend
+  modules : Array Module
+  summaries : Array Leanfran.Module.Summary := #[]
+  stderr : String := ""
+  code : UInt32 := 0
+  ready : Bool := false
+
+abbrev Child := Batch → FilePath → Array Json → IO IO.Process.Output
+
+private def emitBatch (tmp : FilePath) (child : Child) (batch : Batch) : IO (Array Report) := do
+  let backend := batch.backend
+  let mut jobs := #[]
+  for (e, modules) in batch.tables do
+    let staged := stage tmp e
+    IO.FS.createDirAll staged.outDir
+    jobs := jobs ++ modules.map (job backend staged modules)
+  let some (first, _) := batch.tables[0]? | return #[]
+  let result ← child batch (tmp / s!"{first.index}.json") jobs
+  let restore (s : String) := batch.tables.foldl (fun t (e, _) =>
+    t.replace ((stage tmp e).outDir.toString ++ "/") (e.outDir.toString ++ "/")) s
+  let expected := batch.tables.flatMap fun (_, ms) => ms.map (fun m => m.name)
+  let mut stderr := restore result.stderr
+  let mut code := result.exitCode
+  let summaries ← match Leanfran.Module.matchSummaries expected result.stdout with
+    | .ok found => pure found
+    | .error message =>
+      if code == 0 then code := Cli.Exit.environment
+      stderr := stderr ++ s!"leanfran: {backend.lang}: invalid batch summary: {message}\n"
+      pure #[]
+  let success := code == 0 && Leanfran.Module.succeeded summaries
+  code := max code (Leanfran.Module.exitCode summaries)
+  let mut reports := #[]
+  let mut offset := 0
+  for (entry, modules) in batch.tables do
+    let rows := (summaries.extract offset (offset + modules.size)).map fun row =>
+      { row with
+        files := row.files.map restore
+        error := row.error.map fun err => { err with message := restore err.message } }
+    let rejected := entry.rejectSkipped && rows.any (fun row => !row.skipped.isEmpty)
+    let ready := success && !rejected
+    if ready then backend.afterBatch (stage tmp entry) modules
+    reports := reports.push ({
+      entry, backend, modules, summaries := rows, stderr, ready
+      code := if rejected then max code Cli.Exit.content else code } : Report)
+    stderr := ""
+    offset := offset + modules.size
+  return reports
+
+private def publish (tmp : FilePath) (r : Report) (check : Bool) :
+    IO (UInt32 × Array FilePath) := do
+  let dir := (stage tmp r.entry).outDir
+  let dest := r.entry.outDir
+  let mut paths := #[]
+  let mut changes := #[]
+  for name in ← filesUnder dir do
+    let path := dest / name
+    paths := paths.push path
+    if let .error failure ← Embed.Project.checkFile dest name then
+      return (← fail failure.code failure.message, paths)
+    let bytes ← IO.FS.readBinFile (dir / name)
+    let present ← path.pathExists
+    if present then
+      if r.backend.lang == "python" && path.fileName == some "py.typed" then continue
+      let old ← IO.FS.readBinFile path
+      if !check && (owner? old).isNone then
+        return (← fail Cli.Exit.content s!"refusing to overwrite {path}, which leanfran did not generate", paths)
+      if old == bytes then continue
+    if check then IO.eprintln s!"{if present then "changed" else "missing"} {path}"
+    changes := changes.push (path, bytes)
+  if check then return (if changes.isEmpty then 0 else 1, paths)
+  for (path, bytes) in changes do
+    IO.FS.createDirAll (path.parent.getD dest)
+    Embed.Project.replaceFile path bytes
+  return (0, paths)
+
+private def orphans (reports : Array Report) (paths : Array FilePath) (only : Array String)
+    (check : Bool) : IO UInt32 := do
+  let mut seen := Std.HashSet.ofArray (paths.map Leanfran.Module.destinationKey)
+  let mut code := 0
+  for r in reports do
+    let dir := r.entry.outDir
+    unless ← dir.isDir do continue
+    for name in ← filesUnder dir do
+      let path := dir / name
+      let key := Leanfran.Module.destinationKey path
+      if seen.contains key || path.fileName == some "py.typed" then continue
+      seen := seen.insert key
+      let some lang := owner? (← IO.FS.readBinFile path) | continue
+      unless only.isEmpty || only.contains lang do continue
+      if check then
+        IO.eprintln s!"orphan {path}"
+        code := 1
+      else IO.FS.removeFile path
+  return code
+
+def executeBatches (batches : Array Batch) (child : Child) (only : Array String)
+    (jobs : Nat) (check prune json : Bool) : IO UInt32 := IO.FS.withTempDir fun tmp => do
+  let selected := batches.filter fun b => only.isEmpty || only.contains b.backend.lang
+  for lang in only do
+    unless selected.any (fun b => b.backend.lang == lang) do
+      return ← fail Cli.Exit.usage s!"no [[generate]] table for '{lang}'"
+  let mut reports := #[]
+  let mut code : UInt32 := 0
+  let jobs := max 1 jobs
+  let mut start := 0
+  while start < selected.size do
+    let tasks ← (selected.extract start (start + jobs)).mapM fun batch =>
+      IO.asTask (emitBatch tmp child batch) Task.Priority.dedicated
+    start := start + jobs
+    for task in tasks do
+      match task.get with
+      | .ok rows => reports := reports ++ rows
+      | .error err => code := ← fail Cli.Exit.environment (toString err)
+  reports := reports.qsort (fun a b => a.entry.index < b.entry.index)
+  let mut paths := #[]
+  let mut summaries := #[]
+  for r in reports do
+    IO.eprint r.stderr
+    code := max code r.code
+    if json then
+      for row in r.summaries do
+        summaries := summaries.push (((toJson row).setObjVal! "lang" (toJson r.backend.lang)).setObjVal!
+          "table" (toJson r.entry.index))
+        if r.entry.rejectSkipped then
+          for skipped in row.skipped do Cli.Exit.message skipped.text
+    else
+      let outputs := r.modules.map fun m => some (r.backend.outputOf r.entry m).path.toString
+      Leanfran.Module.printSummaries false false (r.summaries.zip outputs)
+    if r.ready then
+      let (status, files) ← publish tmp r check
+      code := max code status
+      paths := paths ++ files
+  if json then IO.println (Json.arr summaries).compress
+  if (check || prune) && reports.all (fun r => r.ready) && (code == 0 || (check && code == 1)) then
+    code := max code (← orphans reports paths only check)
+  return code
+
 private def run (backends : Array Backend) (parsed : Leanfran.Cli.Parsed) : IO UInt32 := do
   let dir : FilePath := parsed.getD "--dir" "."
   let output := parsed.getD "--output" "text"
+  let check := parsed.flag "--check"
+  let prune := parsed.flag "--prune"
+  if check && prune then return ← fail Cli.Exit.usage "--check conflicts with --prune"
+  let count := parsed.getD "--jobs" ((← IO.getEnv "JOBS").getD "4")
+  let some jobs := count.toNat?.filter (fun n => n > 0)
+    | return ← fail Cli.Exit.usage "expected a positive job count"
   unless ← dir.isDir do return ← fail 254 s!"not a directory: {dir}"
   let root ← IO.FS.realPath dir
   let (source, tables) ← match ← readConfig backends root with
@@ -266,8 +466,6 @@ private def run (backends : Array Backend) (parsed : Leanfran.Cli.Parsed) : IO U
       return ← fail failure.code failure.message
   let lake := (← IO.getEnv "LAKE").getD "lake"
   let self ← IO.appPath
-  let mut code : UInt32 := 0
-  let mut summaries : Array Leanfran.Module.Summary := #[]
   let mut batches := #[]
   let lakeDirs := (tables.map (·.entry.lakeDir)).toList.eraseDups
   for lakeDir in lakeDirs do
@@ -286,44 +484,24 @@ private def run (backends : Array Backend) (parsed : Leanfran.Cli.Parsed) : IO U
   if let .error message := (validateOutputs batches).run source then
     IO.eprintln message
     return Cli.Exit.content
-  for {pkg, backend, tables} in batches do
-    let mut jobs := #[]
-    for (e, modules) in tables do
-      for m in modules do
-        let destDir := match backend.outputOf e m with
-          | .dir d => d
-          | .file f => f.parent.getD e.outDir
-        if let .error failure ← Embed.Project.checkDirectory root destDir then
-          return ← fail failure.code failure.message
-      IO.FS.createDirAll e.outDir
-      jobs := jobs ++ modules.map (job backend e modules)
-    let child ← IO.FS.withTempDir fun tmp => do
-      let batch := tmp / "batch.json"
-      IO.FS.writeFile batch (Json.arr jobs).pretty
-      IO.Process.output {
-        cmd := self.toString
-        args := #["--lang", backend.lang, "module", "generate", "--batch", batch.toString, "--output", output,
-          "--search-path"] ++ pkg.searchPath
-        cwd := root
-        env := #[("LEAN_SYSROOT", some pkg.sysroot)] }
-    IO.eprint child.stderr
-    code := max code child.exitCode
-    if output == "text" then IO.print child.stdout
-    else match Leanfran.Module.readSummaries child.stdout with
-      | .ok read => summaries := summaries ++ read
-      | .error _ =>
-        let failed := if child.exitCode == 0 then Leanfran.Cli.Exit.environment else child.exitCode
-        code := max code failed
-        discard <| fail failed s!"leanfran --lang {backend.lang} module generate exited with {child.exitCode}"
-    if child.exitCode == 0 then
-      for (e, modules) in tables do backend.afterBatch e modules
-  if output == "json" then IO.println (toJson summaries).compress
-  return code
+  let child : Child := fun batch file inputs => do
+    IO.FS.writeFile file (Json.arr inputs).compress
+    IO.Process.output {
+      cmd := self.toString
+      args := #["--lang", batch.backend.lang, "module", "generate", "--batch", file.toString, "--output",
+        "json", "--search-path"] ++ batch.pkg.searchPath
+      cwd := root
+      env := #[("LEAN_SYSROOT", some batch.pkg.sysroot)] }
+  executeBatches batches child (parsed.many "--only") jobs check prune (output == "json")
 
 def command (backends : Array Backend) : Leanfran.Cli.Command := {
   name := "generate"
   summary := "Run every [[generate]] table of leanfran.toml."
   options := #[
+    {name := "--check", arity := .flag, description := "Report missing, changed and orphan files without writing."},
+    {name := "--prune", arity := .flag, description := "Remove orphan generated files after success."},
+    {name := "--only", arity := .many, metavar := "<lang>", description := "Generate only the listed languages."},
+    {name := "--jobs", metavar := "<N>", description := "Concurrent batches (default JOBS or 4)."},
     {name := "--dir", metavar := "<dir>", default? := some ".", description := "Directory of leanfran.toml."},
     {name := "--output", choices := #["json", "text"], default? := some "text", description := "Format of the summary."}]
   details := details backends

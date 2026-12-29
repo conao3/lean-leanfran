@@ -1,3 +1,4 @@
+import Leanfran.Generate
 import LeanfranTest.RootFixture
 import Lean.AddDecl
 import Leanfran.Module
@@ -221,6 +222,10 @@ def expect [BEq α] [Repr α] (what : String) (found expected : α) : IO Unit :=
     expect "batch externs" (found.map (·.externs)) #[#["LOUD"], #["LOUD"], #["LOUD"]]
     expect "batch output" (← IO.FS.readFile (dir / "list/a")) "Init.Data.List.Basic 2\n"
 
+    write #[job `Init.Prelude "dup", job `Init.Core "./dup"]
+    expect "duplicate output" (← execute ["--batch", batch.toString]).1 252
+    expect "no duplicate writes" (← (dir / "dup").pathExists) false
+
     write #[job `Init.Prelude "a" 9, job `Init.Prelude "b" 1, job `Init.Prelude "c" 8]
     let (code, out, err) ← execute ["--batch", batch.toString]
     expect "failed code" (code, err) (255, "")
@@ -254,6 +259,106 @@ def expect [BEq α] [Repr α] (what : String) (found expected : α) : IO Unit :=
     expect "no module" (code, out, err)
       (252, "", "leanfran: --module-name is required\nleanfran: see 'leanfran --lang toy module generate --help'\n")
   searchPathRef.set searchPath
+
+
+#guard (matchSummaries #[`A] "{").toOption.isNone
+#guard (matchSummaries #[`A] "[]").toOption.isNone
+#guard (matchSummaries #[`B, `A] (toJson #[summary, .failure `B 254 "bad"]).compress).toOption.isNone
+#guard !succeeded #[summary, .failure `B 254 "bad"]
+#guard succeeded #[summary]
+
+private def mockBatch (dir : FilePath) (index : Nat) (lang : String) (rejectSkipped := false) :
+    Generate.Batch :=
+  let backend := { Generate.fileBackend toy ".txt" with
+    lang
+    afterBatch := fun e _ => IO.FS.writeFile (e.outDir / "index") ("# " ++ (Header.mk lang "1" none).text) }
+  let entry : Generate.Entry := {
+    index, ref := .missing, pathRef := .missing, lakeDir := dir, outDir := dir / lang, path := ""
+    modules := #[], bind := #[], rejectSkipped }
+  { backend, pkg := {searchPath := #[], sysroot := "", built := #[]}
+    tables := #[(entry, #[{name := `A, output := "a", bind := #[]}])] }
+
+private def mockChild (row : Summary) : Generate.Child := fun batch _ inputs => do
+  let some input := inputs[0]? | throw (IO.userError "missing job")
+  let path ← IO.ofExcept (input.getObjValAs? String "output_file")
+  IO.FS.writeFile path ("# " ++ (Header.mk batch.backend.lang "1" none).text ++ "\n")
+  if batch.backend.lang == "python" then
+    IO.FS.writeFile ((FilePath.mk path).parent.getD "." / "py.typed") ""
+  return { exitCode := 0, stderr := "", stdout := (toJson #[{row with files := #[path]}]).compress }
+
+#eval show IO Unit from IO.FS.withTempDir fun dir => do
+  let a := mockBatch dir 1 "python"
+  let b := mockBatch dir 2 "toy"
+  let child := mockChild summary
+  let invoke (bs := #[b, a]) (only : Array String := #[]) (check := false) (prune := false)
+      (emit := child) : IO (UInt32 × String × String) := do
+    let out ← IO.mkRef {}
+    let err ← IO.mkRef {}
+    let code ← IO.withStdout (.ofBuffer out) <| IO.withStderr (.ofBuffer err) <|
+      Generate.executeBatches bs emit only 2 check prune true
+    return (code, String.fromUTF8! (← out.get).data, String.fromUTF8! (← err.get).data)
+  let file := dir / "python/a.txt"
+  let marker := dir / "python/py.typed"
+  let indexFile := dir / "python/index"
+  let (code, _, err) ← invoke (check := true)
+  expect "missing" (code, err.contains s!"missing {file}", ← (dir / "python").pathExists) (1, true, false)
+  expect "unknown" (← invoke (only := #["bad"])).1 252
+  expect "invalid response" (← invoke (emit := fun _ _ _ => pure {
+    exitCode := 0, stdout := "[]", stderr := "" })).1 255
+  expect "error summary" (← invoke (emit := mockChild (.failure `A 254 "bad"))).1 254
+  expect "no index" (← indexFile.pathExists) false
+  let (code, _, err) ← invoke #[mockBatch dir 1 "python" true]
+  expect "strict skips" (code, err.contains "why", ← file.pathExists) (254, true, false)
+  expect "only" (← invoke (only := #["python"])).1 0
+  expect "unselected" (← (dir / "toy").pathExists) false
+  expect "index" (← indexFile.pathExists) true
+  let before := (← file.metadata).modified
+  IO.FS.writeFile marker "partial"
+  IO.sleep 20
+  let (code, out, _) ← invoke
+  let rows ← IO.ofExcept (Json.parse out >>= Json.getArr?)
+  expect "aggregate" (code, rows.map fun (j : Json) => (j.getObjValAs? String "lang").toOption) (0, #[some "python", some "toy"])
+  expect "paths" (out.contains file.toString && out.contains "\"table\":1") true
+  expect "mtime" (← file.metadata).modified before
+  expect "marker" (← IO.FS.readFile marker) "partial"
+  expect "clean" (← invoke (check := true)).1 0
+  let old := dir / "python/old"
+  IO.FS.writeFile old (← IO.FS.readFile file)
+  IO.FS.writeFile file "mine"
+  let (code, _, err) ← invoke (check := true)
+  expect "drift" (code, err.contains s!"changed {file}", err.contains s!"orphan {old}") (1, true, true)
+  expect "ownership" (← invoke (prune := true)).1 254
+  expect "protected" (← IO.FS.readFile file, ← old.pathExists) ("mine", true)
+  let manual := dir / "python/manual"
+  IO.FS.writeFile manual "mine"
+  IO.FS.writeFile file ((← IO.FS.readFile old) ++ "stale")
+  expect "prune" (← invoke (prune := true)).1 0
+  expect "orphans" (← old.pathExists, ← manual.pathExists) (false, true)
+  let some (entry, ms) := a.tables[0]? | throw (IO.userError "missing entry")
+  let nestedEntry : Generate.Entry := {entry with outDir := file, index := 2}
+  let nested : Generate.Batch := { a with tables := #[(nestedEntry, ms)] }
+  for bs in [#[a, nested], #[nested, a]] do
+    expect "ancestor" ((Generate.validateOutputs bs).run default).toOption.isNone true
+  let upper : Generate.Entry := {entry with outDir := dir / "PYTHON", index := 2}
+  let sensitive : Generate.Batch := {a with backend := {a.backend with caseInsensitiveOutput := false}}
+  let other : Generate.Batch := {sensitive with tables := #[(upper, ms)]}
+  for bs in [#[a, other], #[other, a]] do
+    expect "mixed case policy" ((Generate.validateOutputs bs).run default).toOption.isNone true
+  expect "case sensitive" ((Generate.validateOutputs #[sensitive, other]).run default).toOption.isSome true
+  let shared := dir / "python/foreign"
+  IO.FS.writeFile shared (← IO.FS.readFile (dir / "toy/a.txt"))
+  let dynamo := dir / "python/old.json"
+  IO.FS.writeFile dynamo "{\"format\":\"leanfran.dynamodb.v1\"}"
+  expect "limited prune" (← invoke (only := #["python"]) (prune := true)).1 0
+  expect "other languages" (← shared.pathExists, ← dynamo.pathExists) (true, true)
+  expect "full prune" (← invoke (prune := true)).1 0
+  expect "owned files" (← shared.pathExists, ← dynamo.pathExists) (false, false)
+  let config := dir / "leanfran.toml"
+  IO.FS.writeFile config "[[generate]]\nlang = \"python\"\nlake-dir = \".\"\noutput-dir = \"out\"\nmodules = [\"A\"]\nroots = [\"A.x\"]\nskipped = \"error\"\n"
+  let .ok (_, tables) ← Generate.readConfig #[a.backend] dir | throw (IO.userError "config")
+  IO.FS.writeFile config ((← IO.FS.readFile config).replace "\"error\"" "\"ignore\"")
+  expect "invalid skipped" (← Generate.readConfig #[a.backend] dir).toOption.isNone true
+  expect "config" (tables.map fun (t : Generate.Table) => (t.entry.rejectSkipped, t.entry.roots)) #[(true, #[`A.x])]
 
 end LeanfranTest.Module
 

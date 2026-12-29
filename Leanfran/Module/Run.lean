@@ -106,8 +106,16 @@ private def batchJobs (l : Language α) (parsed : Parsed) (file : String) : IO (
   match ← (IO.FS.readFile file).toBaseIO with
   | .error error => return .error (Cli.Exit.content, Cli.Exit.fileError file error)
   | .ok text =>
-    return (Json.parse text >>= readJobs l.shape l.keys (l.read parsed) l.check).mapError
-      fun message => (Cli.Exit.usage, s!"{file}: {message}")
+    let cwd ← IO.currentDir
+    return (do
+      let jobs ← Json.parse text >>= readJobs l.shape l.keys (l.read parsed) l.check
+      let mut files : Std.HashSet (List String) := {}
+      for job in jobs do
+        if let some (.file path) := job.output? then
+          let key := destinationKey (if path.isAbsolute then path else cwd / path)
+          if files.contains key then throw s!"duplicate output file '{path}'"
+          files := files.insert key
+      return jobs : Except String _).mapError fun message => (Cli.Exit.usage, s!"{file}: {message}")
 
 private def emitJob (env : Environment) (emit : Job α → CoreM Summary) (job : Job α) : IO Summary := do
   let ctx : Core.Context := {fileName := "<leanfran>", fileMap := default, maxHeartbeats := 0}

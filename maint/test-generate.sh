@@ -254,6 +254,11 @@ printf '%s\n' "$mixed" > leanfran.toml
 for file in ruby/choice.rb cpp/Choice.hpp cpp/Choice.cpp swift/Choice.swift csharp/Choice.g.cs elixir/choice.ex kotlin/Choice.kt; do
     [[ -s mixed/$file ]] || fail "the same name in different languages: no mixed/$file"
 done
+if [[ $lang == rust ]]; then
+    "$leanfran" generate --only ruby cpp --jobs 2 --output json >selected.json
+    [[ $(grep -oE '"lang":"[^"]+"' selected.json | cut -d '"' -f 4 | paste -sd ' ' -) == "ruby cpp" ]] ||
+        fail 'selected languages are out of order'
+fi
 rm -rf mixed
 expect_error "$mixed\n$(mixed_table ruby Example choice again)\n" \
     "leanfran.toml:37:1: error: duplicate Ruby module: Example::Choice"
@@ -425,10 +430,27 @@ fi
 if [[ $lang == rust ]]; then
     expect_error "$table"'path = "p"\nmodules = [{name = "Choice", as = "mod"}]\n' \
         "leanfran.toml:1:1: error: output '$(pwd -P)/out/mod.rs' is already used by [[generate]] table 1"
+    printf '%b' "$table"'path = "p"\nmodules = ["Choice"]\n' >leanfran.toml
+    expect_status 252 "$leanfran" generate --jobs 0
+    expect_status 252 "$leanfran" generate --only python
+    expect_status 1 "$leanfran" generate --check
+    [[ ! -e out ]] || fail 'check created an output directory'
+    "$leanfran" generate --only rust --jobs 2
+    touch -t 200001010000 out/choice.rs stamp
+    "$leanfran" generate
+    [[ ! out/choice.rs -nt stamp ]] || fail 'mtime changed'
+    cp out/choice.rs out/stale.rs
+    echo mine >out/manual.rs
+    echo stale >>out/choice.rs
+    expect_status 1 "$leanfran" generate --check
+    "$leanfran" generate --prune
+    [[ ! -e out/stale.rs && -e out/manual.rs ]] || fail 'wrong prune set'
+    expect_status 0 "$leanfran" generate --check
+    mv out/choice.rs out/saved.rs
     mkdir -p out/choice.rs
     printf 'original\n' >out/mod.rs
     printf '%b' "$table"'path = "p"\nmodules = ["Choice"]\n' >leanfran.toml
-    expect_status 255 "$leanfran" generate
+    expect_status 254 "$leanfran" generate
     [[ $(cat out/mod.rs) == original ]] || fail 'a failed batch rewrote mod.rs'
 fi
 sed 's|^lake-dir = .*|lake-dir = "missing"|' "$lang/leanfran.toml" > leanfran.toml
@@ -440,6 +462,8 @@ status=0
 "$leanfran" generate --output json > summary.json 2> generate.err || status=$?
 cat generate.err >&2
 [[ $status == 0 ]] || fail "leanfran generate exited with status $status"
+grep -Fq "\"lang\":\"$lang\"" summary.json || fail 'missing language'
+grep -Fq '"table":1' summary.json || fail 'missing table'
 modules=$(grep -oE '"module":"[^"]+"' summary.json | cut -d '"' -f 4 | paste -sd ' ' -)
 expected='Choice Settings Deep Deep.Inner Report Shapes.Area Shapes Choice Same Nested'
 if [[ $lang == rust ]]; then

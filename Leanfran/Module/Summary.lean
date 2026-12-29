@@ -62,6 +62,20 @@ instance : FromJson Summary where
 def readSummaries (text : String) : Except String (Array Summary) :=
   Json.parse text >>= fromJson?
 
+def matchSummaries (expected : Array Name) (text : String) : Except String (Array Summary) := do
+  let summaries ← readSummaries text
+  unless summaries.size == expected.size do
+    throw s!"expected {expected.size} summaries, got {summaries.size}"
+  for name in expected, summary in summaries do
+    unless summary.module == name.toString do
+      throw s!"expected summary for {name}, got {summary.module}"
+    if let some failure := summary.error then
+      unless failure.code > 0 && failure.code ≤ 255 do throw s!"invalid error code for {name}"
+  return summaries
+
+def succeeded (summaries : Array Summary) : Bool :=
+  summaries.all (fun row => row.error.isNone)
+
 def Summary.text (summary : Summary) (output? : Option String) : String :=
   let output := (output?.map (s!" -> {·}")).getD ""
   s!"{summary.module}: {summary.functions.size} functions, {summary.externs.size} externs, " ++
