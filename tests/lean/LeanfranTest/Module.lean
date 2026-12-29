@@ -185,6 +185,15 @@ def summary : Summary := {
 #guard (readSummaries "[{\"module\": \"A\", \"functions\": 1, \"files\": [], \"externs\": [], \"skipped\": [], \"data\": {}}]").toOption.isNone
 #guard (readSummaries "{}").toOption.isNone
 #guard (readSummaries "").toOption.isNone
+def batchText := (toJson #[summary, .failure `B 254 "failed"]).compress
+
+#guard (checkSummaries #[`A, `B] 254 batchText).toOption.isSome
+#guard (checkSummaries #[`A, `B] 0 batchText).toOption.isNone
+#guard (checkSummaries #[`B, `A] 254 batchText).toOption.isNone
+#guard (checkSummaries #[`A] 254 batchText).toOption.isNone
+#guard (checkSummaries #[`A] 0 "[").toOption.isNone
+#guard (checkSummaries #[`A] 0 (toJson #[Summary.failure `A 0 "failed"]).compress).toOption.isNone
+
 #guard summary.text (some "out/a") == "A: 1 functions, 1 externs, 1 skipped -> out/a"
 #guard summary.text none == "A: 1 functions, 1 externs, 1 skipped"
 #guard exitCode #[] == 0
@@ -220,6 +229,10 @@ def expect [BEq α] [Repr α] (what : String) (found expected : α) : IO Unit :=
     expect "batch files" (found.map (·.files)) #[#[s!"{dir / "list/a"}"], #[s!"{dir / "prelude"}"], #[s!"{dir / "core"}"]]
     expect "batch externs" (found.map (·.externs)) #[#["LOUD"], #["LOUD"], #["LOUD"]]
     expect "batch output" (← IO.FS.readFile (dir / "list/a")) "Init.Data.List.Basic 2\n"
+
+    write #[job `Init.Prelude "same", job `Init.Core "./same"]
+    let (code, out, _) ← execute ["--batch", batch.toString]
+    expect "duplicate output file" (code, out, ← (dir / "same").pathExists) (252, "", false)
 
     write #[job `Init.Prelude "a" 9, job `Init.Prelude "b" 1, job `Init.Prelude "c" 8]
     let (code, out, err) ← execute ["--batch", batch.toString]
