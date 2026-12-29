@@ -8,12 +8,31 @@ private def isValue (arg : String) : Bool :=
 def isHelp (arg : String) : Bool :=
   arg == "--help" || arg == "-h"
 
+/-- A single insertion, deletion, substitution or adjacent transposition.
+    Singular and plural options can have distinct meanings. -/
+private def nearOption (key option : String) : Bool :=
+  key.startsWith "--" && key.length ≥ 4 && option.startsWith "--" &&
+    key != option ++ "s" && option != key ++ "s" && go key.toList option.toList
+where
+  go : List Char → List Char → Bool
+    | a :: xs, b :: ys =>
+      if a == b then go xs ys
+      else xs == ys || xs == b :: ys || a :: xs == ys ||
+        (xs.head? == some b && ys.head? == some a && xs.tail == ys.tail)
+    | [], [_] | [_], [] => true
+    | _, _ => false
+
+private def suggestion (command : Command) (key : String) : String :=
+  match command.options.filter (fun opt => nearOption key opt.name) with
+  | #[opt] => s!"; did you mean '{opt.name}'?"
+  | _ => ""
+
 def parse (command : Command) (args : List String) : Except String Parsed := do
   let mut values : Array (String × Array String) := #[]
   let mut rest := args
   while let key :: tail := rest do
     let some opt := command.options.find? (·.name == key)
-      | throw s!"unknown option '{key}' for {command.name}"
+      | throw s!"unknown option '{key}' for {command.name}{suggestion command key}"
     if values.any (·.1 == key) then throw s!"duplicate option '{key}'"
     match opt.arity with
     | .flag =>

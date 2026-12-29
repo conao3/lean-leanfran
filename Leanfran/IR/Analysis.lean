@@ -96,13 +96,63 @@ def tailPlan (edges : Std.HashMap Name TailEdges) (wrapTargets : Bool) :
       cores := cores.insert f
   return (tailTargets, cores)
 
-def externsOf (isHost : String → Bool) (env : Environment) (exports : Std.HashMap String Name) (decls : Array Decl) : Except String (Array String) := do
+/-- The first occurrence of each callee determines the traversal order. -/
+private def edges (d : Decl) (exportFor : Name → Option Name) : Array Name := Id.run do
+  match d with
+  | .extern f .. => return (exportFor f).toArray
+  | .fdecl _ _ _ b _ =>
+    let mut seen : Std.HashSet Name := {}
+    let mut out := #[]
+    for c in Csimp.calls b do
+      unless seen.contains c do
+        seen := seen.insert c
+        out := out.push c
+    return out
+
+/-- Search only on failure. When the emitter supplies just declarations, infer
+    entry points from the incoming edges and include the first caller for cycles. -/
+private def callPath (decls : Array Decl) (target : Name) (roots : Array Name)
+    (exportFor : Name → Option Name) (fallback : Name → Option Name := fun _ => none) :
+    String := Id.run do
+  let mut graph : Std.HashMap Name (Array Name) := {}
+  let mut targets : Std.HashSet Name := {}
+  for d in decls do
+    let next := edges d exportFor ++ (fallback d.name).toArray
+    graph := graph.insert d.name next
+    if roots.isEmpty then
+      for c in next do targets := targets.insert c
+  let mut starts := roots
+  if starts.isEmpty then
+    for d in decls do
+      if !targets.contains d.name then starts := starts.push d.name
+    if starts.isEmpty then starts := (decls[0]?).map Decl.name |>.toArray
+  let mut queue := starts.map fun n => [n]
+  let mut seen : Std.HashSet Name := {}
+  let mut i := 0
+  while let some path := queue[i]? do
+    i := i + 1
+    let n := path.head!
+    if n == target then
+      return " (call path: " ++ String.intercalate " -> " (path.reverse.map toString) ++ ")"
+    if seen.contains n then continue
+    seen := seen.insert n
+    for c in graph.getD n #[] do queue := queue.push (c :: path)
+  return s!" (call path: {target})"
+
+def externsOf (isHost : String → Bool) (env : Environment) (exports : Std.HashMap String Name)
+    (decls : Array Decl) (roots : Array Name := #[]) : Except String (Array String) := do
+  let mut seen : Std.HashSet String := {}
   let mut out : Array String := #[]
   for d in decls do
     if let .extern f .. := d then
       match externSymbol env f with
-      | some s => unless out.contains s || exports.contains s || isHost s do out := out.push s
-      | none => throw s!"extern without a C symbol: {f}"
+      | some s =>
+        if seen.contains s then continue
+        seen := seen.insert s
+        unless exports.contains s || isHost s do out := out.push s
+      | none =>
+        let path := callPath decls f roots fun n => (externSymbol env n).bind fun sym => exports[sym]?
+        throw s!"extern without a C symbol: {f}{path}"
   return out
 
 /-- Visit callers before callees in root and argument order. A fallback is visited
@@ -118,23 +168,22 @@ def collectWith (roots : Array Name) (resolve : Name → Option Decl)
     stack := stack.pop
     if seen.contains n then continue
     seen := seen.insert n
-    let some d := resolve n | throw s!"no IR for {n} (is it noncomputable?)"
+    let some d := resolve n
+      | throw s!"no IR for {n} (is it noncomputable?){callPath out n roots exportFor fallback}"
     out := out.push d
     if let some copy := fallback n then
       unless seen.contains copy do stack := stack.push copy
-    if let .extern f .. := d then
-      if let some t := exportFor f then
-        unless seen.contains t do stack := stack.push t
-    if let .fdecl _ _ _ b _ := d then
-      for c in (Csimp.calls b).reverse do
-        unless seen.contains c do stack := stack.push c
+    for c in (edges d exportFor).reverse do
+      unless seen.contains c do stack := stack.push c
   return out
 
 /-- The reason to reject `decls` when one of them gets its value from an `initialize` declaration that is not in
     `slots`, those that the backend initializes. Its IR has no value: code generated from it fails on first use. -/
-def uninitialized? (env : Environment) (decls : Array Decl) (slots : Std.HashSet Name := {}) : Option String :=
+def uninitialized? (env : Environment) (decls : Array Decl) (slots : Std.HashSet Name := {})
+    (roots : Array Name := #[]) (exports : Std.HashMap String Name := {}) : Option String :=
   (decls.find? fun d => (getInitFnNameFor? env d.name).isSome && !slots.contains d.name).map fun d =>
-    s!"{d.name} gets its value from an 'initialize' declaration, which the generated code does not run"
+    let path := callPath decls d.name roots fun n => (externSymbol env n).bind fun sym => exports[sym]?
+    s!"{d.name} gets its value from an 'initialize' declaration, which the generated code does not run{path}"
 
 /-- The declarations that `roots` reach. With `checkInits`, an `initialize` value among them is an error. -/
 def collect (env : Environment) (exports : Std.HashMap String Name) (roots : Array Name)
@@ -142,7 +191,7 @@ def collect (env : Environment) (exports : Std.HashMap String Name) (roots : Arr
   let decls ← collectWith roots (fun n => (findEnvDecl env n).map (Csimp.substDecl subst))
     (fun f => (externSymbol env f).bind (exports[·]?))
   if checkInits then
-    if let some reason := uninitialized? env decls then throw reason
+    if let some reason := uninitialized? env decls {} roots exports then throw reason
   return decls
 
 end Leanfran.IRAnalysis

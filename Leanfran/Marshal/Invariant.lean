@@ -66,7 +66,7 @@ def readProof (cfg : ProofConfig) (strip : Name) (ident ctor field : String)
   let type := type.headBeta
   let mut bounds := #[]
   for h : i in [:args.size] do
-    if let some b ← schemaBound cfg.bounds args[i] type then
+    for b in ← schemaBounds cfg.bounds args[i] type do
       bounds := bounds.push (i, b)
   let decider ← freshDeciderName (deciderName cfg.root ident ctor (sanitize field))
   unless external do

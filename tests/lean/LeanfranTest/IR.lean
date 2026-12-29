@@ -34,3 +34,42 @@ open Lean.IR in
   let info := analyzeBody body `loop skip (locals := false)
   return info.selfTail && info.vars.isEmpty && !(analyzeBody body `loop).selfTail &&
     !(analyzeBody body `other skip).selfTail
+
+namespace LeanfranTest.IR
+
+open Lean.IR Leanfran.Csimp
+
+private def fn (name : Name) (deps : List Name := []) : Decl :=
+  .fdecl name #[] .object
+    (deps.foldr (fun c k => .vdecl ⟨1⟩ .object (.fap c #[]) k) .unreachable)
+    { maxJp := 0, maxVar := 1 }
+
+#guard Id.run do
+  let decls := #[fn `root [`a, `b, `a], fn `a [`root, `leaf], fn `b, fn `leaf, fn `copy]
+  let resolve := fun n => decls.find? (fun d => d.name == n)
+  let .ok ds := collectWith #[`root] resolve (fun _ => none)
+    (fun n => if n == `root then some `copy else none) | return false
+  let .error msg := collectWith #[`root] (fun n => if n == `leaf then none else resolve n)
+    (fun _ => none) | return false
+  return ds.map Decl.name == #[`root, `a, `leaf, `b, `copy] &&
+    msg.contains "root -> a -> leaf" && (reaches decls {}).isEmpty
+
+#guard Id.run do
+  let .error msg := checkedSpecDecls #[fn `a, fn (specName `a)] {`a} | return false
+  return msg.contains "a._leanfran_spec"
+
+initialize sharedValue : IO.Ref Nat ← IO.mkRef 0
+
+#eval show MetaM Unit from do
+  let env ← getEnv
+  let missing := Decl.extern `missing #[] .object { entries := [] }
+  let decls := #[fn `root [`helper], fn `helper [`missing], missing]
+  let .error msg := externsOf (fun _ => false) env {} decls
+    | throwError "accepted an extern without a symbol"
+  unless msg.contains "root -> helper -> missing" do throwError "{msg}"
+  let inits := #[fn `root [`helper, ``sharedValue], fn `helper [``sharedValue], fn ``sharedValue]
+  let some msg := uninitialized? env inits {} #[`root] | throwError "accepted an uninitialized value"
+  unless msg.contains "root -> LeanfranTest.IR.sharedValue" do throwError "{msg}"
+  unless (uninitialized? env inits {``sharedValue}).isNone do throwError "rejected a slot"
+
+end LeanfranTest.IR
