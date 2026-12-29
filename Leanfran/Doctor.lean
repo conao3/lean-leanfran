@@ -1,7 +1,8 @@
 import Leanfran.Cli
 import Leanfran.Config
 import Leanfran.Embed.Project
-import Leanfran.Version
+import Leanfran.Generate
+import Leanfran.Runtime
 
 open Lean System
 
@@ -15,79 +16,96 @@ private def probe (cmd : String) : IO (Option String) := do
     return some ((output.stdout.splitOn "\n").headD "").trimAscii.toString
   | .error _ => return none
 
-private def mentions (text part : String) : Bool := (text.splitOn part).length > 1
-
 structure Tool where
   name : String
   version? : Option String
-  /-- The version that the compiler needs, when it needs one. -/
-  expected? : Option String := none
 
-def Tool.ok (tool : Tool) : Bool :=
-  match tool.version?, tool.expected? with
-  | none, _ => false
-  | some _, none => true
-  | some version, some expected => mentions version s!"version {expected}"
+def probeTool (name cmd : String) : IO Tool := do
+  return {name, version? := ← probe cmd}
+
+def Tool.ok (tool : Tool) : Bool := Id.run do
+  let some text := tool.version? | return false
+  let marker := if tool.name == "lake" then "Lean version " else "version "
+  let [_, tail] := text.splitOn marker | return false
+  let token := tail.takeWhile fun c => !c.isWhitespace && c != ',' && c != ')'
+  return token.toString == Lean.versionString
 
 instance : ToJson Tool where
-  toJson tool := Json.mkObj <| [("ok", toJson tool.ok), ("version", toJson tool.version?)] ++
-    (tool.expected?.map fun expected => ("expected", toJson expected)).toList
+  toJson tool := Json.mkObj [("ok", toJson tool.ok), ("version", toJson tool.version?),
+    ("expected", toJson Lean.versionString)]
 
 def Tool.text (tool : Tool) : String :=
-  match tool.version?, tool.expected? with
-  | none, _ => "not on PATH"
-  | some version, some expected => if tool.ok then version else s!"{version} (leanfran needs Lean {expected})"
-  | some version, none => version
+  match tool.version? with
+  | none => "could not run --version"
+  | some value => if tool.ok then value else s!"{value} (leanfran needs Lean {Lean.versionString})"
 
 structure Project where
   file : FilePath
   embed : Array String := #[]
+  generate : Array String := #[]
   error? : Option String := none
 
 instance : ToJson Project where
-  toJson project := Json.mkObj <| [("file", toJson project.file.toString), ("embed", toJson project.embed)] ++
+  toJson project := Json.mkObj <| [("file", toJson project.file.toString), ("embed", toJson project.embed),
+    ("generate", toJson project.generate)] ++
     (project.error?.map fun error => ("error", toJson error)).toList
 
-private def project (dir : FilePath) : IO (Option Project) := do
-  let some root ← Embed.Project.findUp Config.fileName dir | return none
+def project (backends : Array Generate.Backend) (root : FilePath) : IO (Option Project) := do
   let file := root / Config.fileName
-  match ← Config.load root Config.languages with
-  | .ok config => return some {file, embed := (config.getD {}).embed.map (·.lang)}
+  match ← Config.load root with
   | .error message => return some {file, error? := some message}
+  | .ok none => return none
+  | .ok (some config) =>
+    let embed := config.embed.map fun entry => entry.lang
+    if config.generate.isEmpty then return some {file, embed}
+    match ← Generate.readConfig backends root with
+    | .error (_, message) => return some {file, embed, error? := some message}
+    | .ok (_, tables) => return some {file, embed, generate := tables.map fun t => t.backend.lang}
 
-def run (parsed : Cli.Parsed) : IO UInt32 := do
+def Project.text (p : Project) : String :=
+  match p.error? with
+  | some message => s!"{p.file}: {message}"
+  | none => s!"{p.file} (embed: [{", ".intercalate p.embed.toList}], generate: [{", ".intercalate p.generate.toList}])"
+
+def run (backends : Array Generate.Backend) (parsed : Cli.Parsed) : IO UInt32 := do
   let dir ← match ← Embed.Project.start (parsed.getD "--dir" ".") with
     | .ok dir => pure dir
     | .error failure =>
       failure.report
       return failure.code
-  let tools : Array Tool := #[
-    {name := "lean", version? := ← probe "lean", expected? := some Lean.versionString},
-    {name := "lake", version? := ← probe "lake"}]
-  let project? ← project dir
-  let ok := tools.all (·.ok) && project?.all (·.error?.isNone)
+  let lake := (← IO.getEnv "LAKE").getD "lake"
+  let tools := #[← probeTool "lean" "lean", ← probeTool "lake" lake]
+  let root := (← Embed.Project.findUp Config.fileName dir).getD dir
+  let project? ← project backends root
+  let toolchainError? := match ← Embed.Workspace.checkToolchain root with
+    | .error failure => some failure.message
+    | .ok _ => none
+  let runtimes ← Runtime.inspect root
+  let ok := tools.all (fun tool => tool.ok) && project?.all (fun p => p.error?.isNone) &&
+    toolchainError?.isNone && runtimes.all (fun pin => pin.error?.isNone)
   if parsed.get? "--output" == some "json" then
     IO.println (Json.mkObj ([("ok", toJson ok), ("leanfran", toJson version), ("builtWith", toJson Lean.versionString)] ++
-      tools.toList.map (fun tool => (tool.name, toJson tool)) ++ [("project", toJson project?)])).compress
+      tools.toList.map (fun tool => (tool.name, toJson tool)) ++ [("project", toJson project?),
+        ("toolchainError", toJson toolchainError?), ("runtimes", toJson runtimes)])).compress
   else
     IO.println s!"leanfran: {versionLine}"
     for tool in tools do IO.println s!"{tool.name}: {tool.text}"
     IO.println <| "project: " ++ match project? with
       | none => s!"no {Config.fileName} in {dir} or a directory above it"
-      | some {file, error? := some error, ..} => s!"{file}: {error}"
-      | some {file, embed, ..} =>
-        s!"{file} ({if embed.isEmpty then "no [embed.<language>] table" else ", ".intercalate embed.toList})"
+      | some p => p.text
+    if let some message := toolchainError? then IO.println s!"toolchain: {message}"
+    for pin in runtimes do
+      IO.println ("runtime: " ++ pin.error?.getD s!"{pin.file} pins leanfran {pin.version}")
   return if ok then Cli.Exit.ok else Cli.Exit.environment
 
-def command : Cli.Command := {
+def command (backends : Array Generate.Backend) : Cli.Command := {
   name := "doctor"
   summary := "Report the Lean toolchain on PATH and the project that the commands would use."
   options := #[
     {name := "--dir", metavar := "<dir>", default? := some ".", description := "Start looking for leanfran.toml here."},
     {name := "--output", choices := #["json", "text"], default? := some "text", description := "Format of the report."}]
-  details := "Prints the versions of leanfran, `lean` and `lake`, and the leanfran.toml with its [embed.<language>] tables.\n" ++
-    "Exits with 255 when `lean` or `lake` is missing, `lean` is not the version that leanfran was built with, or\n" ++
-    "leanfran.toml is invalid. It runs no build and writes no file."
-  run }
+  details := "Checks Lean, Lake (LAKE), lean-toolchain, [embed.<language>] and [[generate]] tables, and pinned runtimes.\n" ++
+    "Exits with 255 for missing tools, version mismatches or invalid configuration. It runs no build and writes no file."
+  run := run backends }
 
 end Leanfran.Doctor

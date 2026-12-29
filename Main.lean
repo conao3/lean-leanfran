@@ -82,7 +82,7 @@ unsafe def program : Program := {
   synopsis := #[s!"leanfran --lang <{"|".intercalate languages}> <command> [options]",
     "leanfran <command> [options]", "leanfran --version"]
   commands := #[Leanfran.Generate.command generateBackends, Leanfran.Generate.configCheck generateBackends,
-    Leanfran.Doctor.command] ++ Leanfran.Embed.All.commands runLanguage
+    Leanfran.Doctor.command generateBackends] ++ Leanfran.Embed.All.commands runLanguage
   notes := "--lang selects the language to generate and may appear anywhere in the arguments.\n" ++
     "`leanfran --lang <language> --help` prints the commands of that language." }
 
