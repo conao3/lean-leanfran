@@ -137,7 +137,17 @@ pricing.Discount["~standard"].validate({ ctor: "percent", p: 120n })
 | Zig | [Mirror](https://github.com/conao3/leanfran-zig) \| [Quick start](langs/Zig/README.md) | `leanfran.lean`, `// leanfran:model` | Zig 0.17.1, tagged unions, explicit allocators | [Guide](docs/zig-guide.md) \| [Samples](langs/Zig/samples/) |
 | PHP | [Packagist](https://packagist.org/packages/conao3/leanfran) \| [Quick start](langs/PHP/README.md) | `#[Lean]`, `#[Model]` | Generated PHP classes, Valinor, JSON Schema | [Guide](docs/php-guide.md) \| [Samples](langs/PHP/samples/README.md) |
 
-Additional standalone targets: [Emacs Lisp](docs/elisp-guide.md) (Emacs 27+ with typed externs), [WebAssembly](docs/wasm-guide.md) (`nix run github:conao3/lean-leanfran#wasm -- build --help`), [Verilog-2001](docs/verilog-guide.md) ([quick start](langs/Verilog/README.md)), [PostgreSQL / SQLite SQL](docs/sql-guide.md) ([quick start](langs/SQL/README.md)), and [DynamoDB condition expressions](docs/dynamodb-guide.md) ([quick start](langs/DynamoDB/README.md)).
+### Standalone and synthesis targets
+
+These targets compile proved Lean 4 modules or restricted kernel expressions one-way without a host runtime.
+
+| Target | Quick start & CLI | Output & runtime | Guide & samples |
+| --- | --- | --- | --- |
+| Emacs Lisp | [Quick start](langs/Elisp/README.md) \| `leanfran --lang elisp` / `leanfran generate` | GNU Emacs 27+ lexical-binding `.el`, bignums, typed `elisp:` externs | [Guide](docs/elisp-guide.md) \| [Samples](langs/Elisp/samples/) |
+| WebAssembly | `nix run github:conao3/lean-leanfran#wasm -- build` | `wasm32` binary with ESM and `.d.ts` bindings for Node, browsers, and Workers | [Guide](docs/wasm-guide.md) |
+| Verilog-2001 | [Quick start](langs/Verilog/README.md) \| `leanfran --lang verilog` | Synthesizable combinational and sequential RTL (Verilator, Icarus Verilog, Yosys) | [Guide](docs/verilog-guide.md) \| [Samples](langs/Verilog/samples/) |
+| PostgreSQL / SQLite SQL | [Quick start](langs/SQL/README.md) \| `leanfran --lang sql` | PostgreSQL `LANGUAGE SQL` functions, SQLite expressions, and `CHECK` constraints | [Guide](docs/sql-guide.md) \| [Samples](langs/SQL/samples/) |
+| DynamoDB | [Quick start](langs/DynamoDB/README.md) \| `leanfran --lang dynamodb` | `ConditionExpression` strings and attribute/value JSON for atomic conditional writes | [Guide](docs/dynamodb-guide.md) \| [Samples](langs/DynamoDB/samples/) |
 
 ## Key capabilities
 
