@@ -155,6 +155,9 @@ and `"null"`), set `dts: true` in the plugin and `"allowArbitraryExtensions": tr
 in `compilerOptions`. The plugin writes the declaration files during a build and
 leaves a file with the same content as it is.
 
+[conao3/sample-leanfran-unplugin](https://github.com/conao3/sample-leanfran-unplugin)
+is a standalone starter repository for Vite, Vitest, and TypeScript 7.1 Content Mappers.
+
 ## Lean blocks
 
 - `leanfran --lang typescript sync` runs the `scan` command of the project's npm package
