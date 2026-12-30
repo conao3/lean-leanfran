@@ -141,6 +141,7 @@ test("stdio lifecycle, Lake paths, cache reuse, failed edits and recovery", () =
     writeFileSync(
       lean,
       `#!/bin/sh
+if [ "$1" = "--version" ]; then echo "Lean (version 4.37.1, commit abc, Release)"; exit 0; fi
 if [ "$1" = "--print-libdir" ]; then echo lib >> "$LOG"; echo /lib; exit 0; fi
 echo "$LEAN_PATH" >> "$LOG"
 if grep -q broken "$4"; then echo '{"severity":"error","data":"bad → proof"}'; exit 1; fi
@@ -152,10 +153,12 @@ cp "$4" "$3"
     writeFileSync(
       gen,
       `import fs from "node:fs"
+import path from "node:path"
 const args=process.argv
 if (!args.includes(process.env.DEP) || !args.includes("json")) process.exit(2)
 if (args.filter((arg) => arg === "--search-path").length !== 1) process.exit(2)
-if (fs.readFileSync("Domain.olean","utf8").includes("fail")) {console.error("cannot generate");process.exit(1)}
+const search = args[args.indexOf("--search-path")+1]
+if (fs.readFileSync(path.join(search,"Domain.olean"),"utf8").includes("fail")) {console.log(JSON.stringify({error:{message:"cannot generate"}}));process.exit(1)}
 fs.writeFileSync(args[args.indexOf("--output-file")+1],"export function f() {}")
 console.log(JSON.stringify([{data:{public:[{lean:"f",name:"f"}]}}]))
 `,
@@ -215,6 +218,9 @@ console.log(JSON.stringify([{data:{public:[{lean:"f",name:"f"}]}}]))
           ],
         },
       })
+    expect(responses[6]).toMatchObject({
+      result: { diagnostics: [{ messageText: "leanfran generation failed: cannot generate" }] },
+    })
     expect(responses[7]).toMatchObject({ error: { code: -32602 } })
     for (const id of [9, 10]) expect(responses[id]).toEqual({ jsonrpc: "2.0", id, result: null })
     const lines = readFileSync(log, "utf8").trim().split("\n")
@@ -238,6 +244,103 @@ test("missing lean returns a diagnostic and keeps serving", () => {
     },
     { id: 2, result: null },
   ])
+})
+
+test("runs Lean in the directory of the .lean file so elan finds lean-toolchain", () => {
+  const root = mkdtempSync(join(tmpdir(), "mapper-cwd-test-"))
+  try {
+    const src = join(root, "src")
+    mkdirSync(src, { recursive: true })
+    writeFileSync(join(root, "lean-toolchain"), "leanprover/lean4:v4.37.1\n")
+    const lean = join(root, "lean")
+    const log = join(root, "log")
+    writeFileSync(
+      lean,
+      `#!/bin/sh
+if [ "$1" = "--print-libdir" ]; then echo /lib; exit 0; fi
+cat ./lean-toolchain >> "$LOG" 2>/dev/null || exit 3
+cp "$4" "$3"
+`,
+      { mode: 0o755 },
+    )
+    const gen = join(root, "gen.mjs")
+    writeFileSync(
+      gen,
+      `import fs from "node:fs"
+const args = process.argv
+fs.writeFileSync(args[args.indexOf("--output-file") + 1], "export function f() {}")
+console.log(JSON.stringify([{ data: { public: [{ lean: "f", name: "f" }] } }]))
+`,
+    )
+    const input =
+      request(1, "openProject", { configFileName: join(root, "tsconfig.json") }) +
+      request(2, "transform", { fileName: "src/Domain.lean", content: "def f := 1" }) +
+      request(3, "shutdown")
+    const responses = rpc(input, {
+      LEAN_BIN: lean,
+      LEAN_LIB: "",
+      LEANFRAN_CMD: JSON.stringify([process.execPath, gen]),
+      LOG: log,
+    })
+    expect(responses[1]).toMatchObject({
+      id: 2,
+      result: { text: "export function f() {}", diagnostics: [] },
+    })
+    expect(readFileSync(log, "utf8")).toBe("leanprover/lean4:v4.37.1\n")
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test("reports a Lean toolchain mismatch instead of incompatible header", () => {
+  const root = mkdtempSync(join(tmpdir(), "mapper-mismatch-test-"))
+  try {
+    const lean = join(root, "lean")
+    writeFileSync(
+      lean,
+      `#!/bin/sh
+if [ "$1" = "--version" ]; then echo "Lean (version 4.36.0, commit abc, Release)"; exit 0; fi
+if [ "$1" = "--print-libdir" ]; then echo /lib; exit 0; fi
+cp "$4" "$3"
+`,
+      { mode: 0o755 },
+    )
+    const gen = join(root, "gen.mjs")
+    writeFileSync(
+      gen,
+      `if (process.argv.includes("--version")) {
+  console.log("leanfran 0.33.0 (Lean 4.37.1)")
+  process.exit(0)
+}
+console.error("incompatible header")
+process.exit(1)
+`,
+    )
+    const input =
+      request(1, "transform", { fileName: "Domain.lean", content: "def f := 1" }) +
+      request(2, "shutdown")
+    const responses = rpc(input, {
+      LEAN_BIN: lean,
+      LEAN_LIB: "",
+      LEANFRAN_CMD: JSON.stringify([process.execPath, gen]),
+    })
+    expect(responses[0]).toMatchObject({
+      id: 1,
+      result: {
+        text: "export {};\n",
+        diagnostics: [
+          {
+            code: 102,
+            messageText: expect.stringMatching(
+              /Lean toolchain mismatch.*leanprover\/lean4:v4\.37\.1/,
+            ),
+          },
+        ],
+      },
+    })
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })
 
 test("distinguishes same-named functions exported through namespace objects", () => {

@@ -258,6 +258,18 @@ export async function compilerCommand(options: {
   return [resolve(await resolveCompiler(options))]
 }
 
+export function formatToolchainMismatch(
+  leanVersionOutput: string,
+  compilerVersionOutput: string,
+  leanBin: string,
+): string | null {
+  const actual = /Lean \(version ([^,)\s]+)/.exec(leanVersionOutput)?.[1]
+  const expected = /\(Lean ([^)\s]+)\)/.exec(compilerVersionOutput)?.[1]
+  if (actual && expected && actual !== expected)
+    return `Lean toolchain mismatch: '${leanBin}' resolved to Lean ${actual}, while leanfran requires Lean ${expected}. Put leanprover/lean4:v${expected} in lean-toolchain.`
+  return null
+}
+
 export function generateArgs(module: string, search: readonly string[], output: string): string[] {
   return [
     "--lang",

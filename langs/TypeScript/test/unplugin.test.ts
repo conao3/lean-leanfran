@@ -396,6 +396,40 @@ test.concurrent("generation failures name their reason", async () => {
   expect(missingRoot.message).toContain("Poly.missing")
 })
 
+test("compile reports a Lean toolchain mismatch instead of incompatible header", async () => {
+  const root = project({ "A.lean": "def a (n : Nat) : Nat := n\n" })
+  const lean = join(root, "lean")
+  writeFileSync(
+    lean,
+    `#!/bin/sh
+if [ "$1" = "--version" ]; then
+  echo "Lean (version 4.36.0, commit abc, Release)"
+  exit 0
+fi
+if [ "$1" = "--print-libdir" ]; then echo /lib; exit 0; fi
+exit 0
+`,
+    { mode: 0o755 },
+  )
+  const gen = join(root, "compiler.mjs")
+  writeFileSync(
+    gen,
+    `if (process.argv.includes("--version")) {
+  console.log("leanfran 0.33.0 (Lean 4.37.1)")
+  process.exit(0)
+}
+console.error("incompatible header")
+process.exit(1)
+`,
+  )
+  vi.stubEnv("LEAN_BIN", lean)
+  vi.stubEnv("LEANFRAN_CMD", JSON.stringify([process.execPath, gen]))
+  const report = await failure(hooks().load(join(root, "A.lean")))
+  expect(report.message).toContain("Lean toolchain mismatch")
+  expect(report.message).toContain("leanprover/lean4:v4.37.1")
+  expect(report.message).not.toContain("incompatible header")
+})
+
 test("the cache directory keeps results between plugins", async () => {
   const generations = countGenerations()
   const root = project({ "A.lean": "def a (n : Nat) : Nat := n + sorry\n" })

@@ -26,7 +26,7 @@ export interface LeanfranPluginOptions {
   allowDownload?: boolean
 }
 
-/** A plugin of Vite, Rolldown, Rollup or Unloader. */
+/** A plugin of Vite, Rolldown or Rollup. */
 export interface RollupLikePlugin {
   name: string
 }
@@ -48,7 +48,6 @@ export interface LeanfranUnplugin {
   vite: LeanfranPluginFactory<RollupLikePlugin>
   rolldown: LeanfranPluginFactory<RollupLikePlugin>
   rollup: LeanfranPluginFactory<RollupLikePlugin>
-  unloader: LeanfranPluginFactory<RollupLikePlugin>
   webpack: LeanfranPluginFactory<CompilerPlugin>
   rspack: LeanfranPluginFactory<CompilerPlugin>
   esbuild: LeanfranPluginFactory<SetupPlugin>

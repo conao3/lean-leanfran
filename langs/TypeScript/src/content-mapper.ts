@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { EXIT_OK, EXIT_USAGE } from "./bootstrap.ts"
@@ -8,6 +8,7 @@ import {
   compilerCommand,
   computeMappings,
   type Diagnostic,
+  formatToolchainMismatch,
   generateArgs,
   lakePaths,
   leanEnv,
@@ -32,18 +33,46 @@ function failure(messageText: string): Transform {
   return empty([{ start: 0, length: 0, code: 102, messageText }])
 }
 
+function summaryError(stdout: string): string | undefined {
+  try {
+    const parsed: unknown = JSON.parse(stdout)
+    const { error } = record(Array.isArray(parsed) ? parsed[0] : parsed)
+    const detail = typeof error === "string" ? error : record(error)["message"]
+    return typeof detail === "string" ? detail : undefined
+  } catch {
+    return undefined
+  }
+}
+
+interface Toolchain {
+  dir: string
+  content: Buffer
+}
+
+function findLeanToolchain(startDir: string): Toolchain | null {
+  for (let dir = startDir; ; dir = dirname(dir)) {
+    const candidate = join(dir, "lean-toolchain")
+    if (existsSync(candidate)) return { dir, content: readFileSync(candidate) }
+    if (dir === dirname(dir)) return null
+  }
+}
+
 async function transformLean(
   fileName: string,
   content: string,
   paths: string[],
+  root: string,
+  toolchain: Toolchain | null,
   selfArgv1?: string,
 ): Promise<Transform> {
   const mod = moduleNameOf(fileName)
   const lean = process.env.LEAN_BIN || "lean"
   const tmp = mkdtempSync(join(tmpdir(), "leanfran-mapper-"))
   try {
+    if (toolchain) writeFileSync(join(tmp, "lean-toolchain"), toolchain.content)
+    const libCwd = toolchain?.dir ?? (existsSync(root) ? root : tmp)
     const search = [tmp, ...paths]
-    const env = leanEnv(lean, search)
+    const env = leanEnv(lean, search, libCwd)
     const options = { cwd: tmp, env, encoding: "utf8" as const, maxBuffer: 16 * 1024 * 1024 }
     const source = join(tmp, mod + ".lean")
     writeFileSync(source, content)
@@ -51,18 +80,31 @@ async function transformLean(
     if (result.error) return failure(`Cannot run Lean. Check LEAN_BIN. ${result.error.message}`)
     const diagnostics = parseLeanDiagnostics(result.stdout, content)
     if (diagnostics.length) return empty(diagnostics)
+    const [cmd, ...prefix] = await compilerCommand({ allowDownload: false, selfArgv1 })
+    const mismatchMessage = () =>
+      formatToolchainMismatch(
+        spawnSync(lean, ["--version"], options).stdout ?? "",
+        spawnSync(cmd, [...prefix, "--version"], options).stdout ?? "",
+        lean,
+      )
     if (result.status !== 0)
       return failure(
-        `Lean failed: ${result.stderr || result.stdout || result.signal || result.status}`,
+        mismatchMessage() ??
+          `Lean failed: ${result.stderr || result.stdout || result.signal || result.status}`,
       )
 
-    const [cmd, ...prefix] = await compilerCommand({ allowDownload: false, selfArgv1 })
     const out = join(tmp, mod + ".ts")
     const gen = spawnSync(cmd, [...prefix, ...generateArgs(mod, search, out)], options)
-    if (gen.status !== 0)
-      return failure(
-        `leanfran generation failed: ${gen.error?.message ?? (gen.stderr || gen.stdout || gen.signal || gen.status)}`,
-      )
+    if (gen.status !== 0) {
+      const structured = summaryError(gen.stdout)
+      if (!structured) {
+        const mismatch = mismatchMessage()
+        if (mismatch) return failure(mismatch)
+      }
+      const reason =
+        structured ?? gen.error?.message ?? (gen.stderr || gen.stdout || gen.signal || gen.status)
+      return failure(`leanfran generation failed: ${reason}`)
+    }
     const text = readFileSync(out, "utf8")
     let summary: unknown
     try {
@@ -83,16 +125,23 @@ async function transformLean(
 
 class Project {
   private cache = new Map<string, Transform>()
+  private readonly root: string
   private paths: string[]
   constructor(root: string) {
+    this.root = root
     this.paths = lakePaths(root)
   }
 
   async transform(fileName: string, content: string, selfArgv1?: string): Promise<Transform> {
-    const key = fileName + ":" + createHash("sha256").update(content).digest("hex")
+    const toolchain = findLeanToolchain(dirname(resolve(this.root, fileName)))
+    const hash = createHash("sha256")
+    if (toolchain) hash.update(toolchain.content)
+    const key = fileName + ":" + hash.update("\0").update(content).digest("hex")
     const cached = this.cache.get(key)
     if (cached) this.cache.delete(key)
-    const result = cached ?? (await transformLean(fileName, content, this.paths, selfArgv1))
+    const result =
+      cached ??
+      (await transformLean(fileName, content, this.paths, this.root, toolchain, selfArgv1))
     if (!result.diagnostics.some((d) => d.code === 102)) {
       if (this.cache.size >= 64) this.cache.delete(this.cache.keys().next().value ?? "")
       this.cache.set(key, result)

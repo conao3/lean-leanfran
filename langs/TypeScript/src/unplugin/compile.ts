@@ -16,6 +16,7 @@ import { packageVersion } from "../bootstrap.ts"
 import {
   compilerCommand,
   computeMappings,
+  formatToolchainMismatch,
   generateArgs,
   lakePaths,
   leanEnv,
@@ -492,15 +493,24 @@ export class LeanCompiler {
       const errors = of("error")
       const warnings = of("warning")
       if (errors.length) throw new CompileError(errors, warnings)
+      const compiler = await this.compiler()
+      const mismatchMessage = async () => {
+        const [leanVersion, compilerVersion] = await Promise.all([
+          this.version([lean], cwd),
+          this.version(compiler, cwd),
+        ])
+        return formatToolchainMismatch(leanVersion, compilerVersion, lean)
+      }
       if (checked.status !== 0)
         throw failure(
-          `Lean failed: ${checked.stderr || checked.stdout || checked.status}`,
+          (await mismatchMessage()) ??
+            `Lean failed: ${checked.stderr || checked.stdout || checked.status}`,
           warnings,
         )
 
       const output = join(directory, "module.ts")
       const args = [...generateArgs(module, search, output), ...this.generateOptions()]
-      const generated = await run([...(await this.compiler()), ...args], cwd, env)
+      const generated = await run([...compiler, ...args], cwd, env)
       let summary: unknown
       try {
         summary = JSON.parse(generated.stdout)
@@ -508,6 +518,8 @@ export class LeanCompiler {
         summary = undefined
       }
       if (generated.status !== 0) {
+        const mismatch = await mismatchMessage()
+        if (mismatch) throw failure(mismatch, warnings)
         const { error } = record(Array.isArray(summary) ? summary[0] : summary)
         const detail = typeof error === "string" ? error : record(error)["message"]
         const reason = typeof detail === "string" ? detail : generated.stderr || generated.stdout
