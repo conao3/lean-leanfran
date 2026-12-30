@@ -1,6 +1,6 @@
 # TypeScript
 
-[leanfran](https://github.com/conao3/lean-leanfran/blob/master/README.md) for TypeScript: embed Lean 4 blocks with `lean(...)`, turn Zod and Standard Schema constraints into Lean proof assumptions, verify TypeScript functions and state machines against Lean specifications, and run generated code in Node, Bun, or browsers.
+[leanfran](https://github.com/conao3/lean-leanfran/blob/master/README.md) for TypeScript: embed Lean 4 blocks with `lean(...)`, import `.lean` files in Vite, Vitest, esbuild, webpack, and other bundlers via `unplugin` (`leanfran/vite`, etc.) and TypeScript 7.1 Content Mappers, turn Zod and Standard Schema constraints into Lean proof assumptions, verify TypeScript functions and state machines against Lean models, and run generated code in Node, Bun, or browsers.
 
 ## Install
 
@@ -63,6 +63,6 @@ Commit `src/_lean/`, `leanfran.manifest.json`, `leanfran.lock`, and `.leanfran/.
 
 ## Next steps
 
-- [Full TypeScript guide](https://github.com/conao3/lean-leanfran/blob/master/docs/typescript-guide.md): Standard Schema, Zod models, stateful Lean oracles, verification, commands, configuration and limits.
-- [Samples](https://github.com/conao3/lean-leanfran/blob/master/langs/TypeScript/samples/README.md), including Hono pricing API, inventory state machine and step-by-step examples.
+- [Full TypeScript guide](https://github.com/conao3/lean-leanfran/blob/master/docs/typescript-guide.md): Standard Schema, Zod models, [bundler plugins (`unplugin`)](https://github.com/conao3/lean-leanfran/blob/master/docs/typescript-guide.md#bundler-plugin-unplugin), [TypeScript 7.1 Content Mappers](https://github.com/conao3/lean-leanfran/blob/master/docs/typescript-guide.md#typescript-71-content-mappers), stateful Lean oracles, verification, commands, configuration and limits.
+- [Samples](https://github.com/conao3/lean-leanfran/blob/master/langs/TypeScript/samples/README.md), including Hono pricing API, inventory state machine and step-by-step examples, plus [sample-leanfran-unplugin](https://github.com/conao3/sample-leanfran-unplugin) for Vite and Vitest `.lean` imports.
 - [Development](https://github.com/conao3/lean-leanfran/blob/master/CONTRIBUTING.md) and [implementation notes](https://github.com/conao3/lean-leanfran/blob/master/docs/typescript-development.md).
